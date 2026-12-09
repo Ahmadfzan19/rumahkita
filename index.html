@@ -145,6 +145,8 @@
               </div>
               <button x-show="!activeList.is_primary" @click="setPrimary(activeList)"
                       class="shrink-0 rounded-full bg-white border border-slate-300 text-xs font-semibold px-3 py-2 min-h-[36px]">⭐ Jadikan utama</button>
+              <button @click="openDeleteList(activeList)"
+                      class="shrink-0 rounded-full bg-white border border-rose-300 text-rose-700 text-xs font-semibold px-3 py-2 min-h-[36px]">🗑 Hapus</button>
             </div>
 
             <!-- Item belum dibeli, dikelompokkan per bagian toko -->
@@ -340,6 +342,21 @@
           <button x-show="finishDone" @click="finishOpen = false" class="mt-3 w-full rounded-xl bg-slate-200 text-slate-700 font-semibold text-sm py-2.5 min-h-[44px]">Tutup</button>
         </div>
       </div>
+
+      <!-- ===== Modal Hapus daftar ===== -->
+      <template x-if="deleteListOpen && deleteListTarget">
+      <div class="fixed inset-0 z-40 flex items-end sm:items-center justify-center bg-black/40 p-3" @click.self="deleteListOpen = false">
+        <div class="bg-white rounded-2xl w-full max-w-md p-5">
+          <h3 class="text-base font-bold">Hapus daftar</h3>
+          <p class="text-sm text-slate-600 mt-2" x-text="'Hapus daftar &quot;' + deleteListTarget.name + '&quot; beserta ' + deleteListCount + ' bahan?'"></p>
+          <p class="text-xs text-slate-500 mt-1">Daftar dan semua isinya akan hilang. Tindakan ini tidak bisa dibatalkan.</p>
+          <div class="flex gap-2 mt-4">
+            <button @click="deleteListOpen = false" class="flex-1 rounded-xl bg-slate-200 text-slate-700 font-semibold text-sm py-2.5 min-h-[44px]">Batal</button>
+            <button @click="confirmDeleteList()" class="flex-1 rounded-xl bg-rose-600 text-white font-semibold text-sm py-2.5 min-h-[44px]">Hapus daftar</button>
+          </div>
+        </div>
+      </div>
+      </template>
     </section>
 
     <!-- ============ TAB: SEGERA (Stok / Menu / Dokumen) ============ -->
@@ -566,6 +583,7 @@ window.rkApp = function () {
     stapleName: '', stapleQty: 1, stapleUnit: 'bebas', stapleSection: 'Lainnya',
     expandedArchive: null,
     finishOpen: false, finishTotal: '', finishDone: false, finishText: '', copied: false,
+    deleteListOpen: false, deleteListTarget: null, deleteListCount: 0,
 
     /* ---------- ui ingat ---------- */
     ingatView: 'attention', // attention | moments | form | detail
@@ -846,6 +864,51 @@ window.rkApp = function () {
       if (r2.error) { this.showToast('Gagal mengubah daftar utama.'); return; }
       this.lists.forEach((l) => { l.is_primary = (l.id === list.id); });
       this.showToast('"' + list.name + '" jadi daftar utama.');
+    },
+
+    /* R1: hapus daftar (beserta isinya — FK cascade di rk_shop_items).
+       Bila daftar yang dihapus adalah daftar aktif, pilih daftar lain
+       sebagai aktif; bila itu juga daftar utama, daftar aktif yang baru
+       dipromosikan jadi utama. Bila tidak ada daftar lain, aktif = null. */
+    openDeleteList(list) {
+      if (!list) return;
+      this.deleteListTarget = list;
+      this.deleteListCount = this.items.length;
+      this.deleteListOpen = true;
+    },
+
+    async confirmDeleteList() {
+      const list = this.deleteListTarget;
+      if (!list) { this.deleteListOpen = false; return; }
+      this.deleteListOpen = false;
+      this.deleteListTarget = null;
+      const wasPrimary = !!list.is_primary;
+      const wasActive = list.id === this.activeListId;
+      const { error } = await this.sb.from('rk_shopping_lists').delete().eq('id', list.id);
+      if (error) { this.showToast('Gagal menghapus daftar.'); return; }
+      this.lists = this.lists.filter((x) => x.id !== list.id);
+      delete this.itemCounts[list.id];
+      if (wasActive) {
+        const next = this.lists.find((x) => x.is_primary) || this.lists[0];
+        this.activeListId = next ? next.id : null;
+        this.items = [];
+        if (wasPrimary && next) {
+          const c1 = await this.sb.from('rk_shopping_lists')
+            .update({ is_primary: false }).eq('household_id', this.householdId).eq('status', 'active');
+          const c2 = c1.error ? c1 : await this.sb.from('rk_shopping_lists')
+            .update({ is_primary: true }).eq('id', next.id);
+          if (!c2.error) this.lists.forEach((l) => { l.is_primary = (l.id === next.id); });
+        }
+        if (this.activeListId) {
+          await this.loadItems(this.activeListId);
+          this.subscribeRealtime();
+        } else if (this.rtChannel && this.rtChannel.unsubscribe) {
+          try { await this.rtChannel.unsubscribe(); } catch (e) {}
+          this.rtChannel = null;
+        }
+      }
+      this.saveCache();
+      this.showToast('Daftar "' + list.name + '" dihapus.');
     },
 
     /* ================= belanja: item ================= */

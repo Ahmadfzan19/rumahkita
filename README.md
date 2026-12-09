@@ -3,7 +3,7 @@
 Aplikasi operasional rumah tangga Ahmad & Ayu — pendamping DuitKita.
 **DuitKita = uang. RumahKita = rumah. Dua aplikasi, satu akun.**
 
-- **Belanja** 🛒 — daftar belanja bersama (real-time), Langganan, arsip.
+- **Belanja** 🛒 — daftar belanja bersama (real-time), Langganan, arsip, hapus daftar.
 - **Menu** 🍳 — *segera (Fase 3).*
 - **Stok** 📦 — *segera (Fase 2).*
 - **Dokumen** 🗂️ — *segera (Fase 4).*
@@ -38,8 +38,9 @@ Hosting: GitHub Pages — https://ahmdfzan19.github.io/rumahkita
 Jalankan `sql/001_rumahkita_fase1.sql` di SQL Editor Supabase
 (proyek "duitkita") — **uji rollback dulu** (`BEGIN; ... ROLLBACK;`),
 baca hasilnya, baru jalankan tanpa rollback. Berkas itu hanya
-`CREATE TABLE` + `CREATE POLICY` untuk tabel `rk_*`; tidak ada
-`ALTER`/`DROP`/`UPDATE` atas objek DuitKita.
+`CREATE TABLE` + `CREATE POLICY` + `GRANT` + penambahan ke publikasi
+Realtime untuk tabel `rk_*`; tidak ada `ALTER`/`DROP`/`UPDATE` atas
+objek DuitKita.
 
 ## Pengembangan
 

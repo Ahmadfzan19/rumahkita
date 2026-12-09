@@ -190,6 +190,38 @@ BEGIN
 END $$;
 
 -- ----------------------------------------------------------------------------
+-- GRANT + Realtime (R1, 2026-12-10)
+-- Berkas awal lupa memberi GRANT ke role authenticated: tanpa ini, baca
+-- dan tulis dari aplikasi ditolak ("permission denied for table rk_*")
+-- walau policy RLS sudah benar. Perbaikan ini SUDAH diterapkan langsung
+-- di database live via dashboard (2026-12-10, terverifikasi uji ulang);
+-- blok ini hanya mencatatnya agar berkas lengkap bila dijalankan dari
+-- awal di proyek baru. Tidak ada yang perlu diterapkan ulang di live.
+-- Idempotent: GRANT aman dijalankan ulang; penambahan ke publikasi
+-- dijaga DO-block yang memeriksa pg_publication_tables dulu.
+-- ----------------------------------------------------------------------------
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.rk_shopping_lists TO authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.rk_shop_items TO authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.rk_staples TO authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.rk_moments TO authenticated;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_publication_tables WHERE pubname = 'supabase_realtime' AND schemaname = 'public' AND tablename = 'rk_shopping_lists') THEN
+    ALTER PUBLICATION supabase_realtime ADD TABLE public.rk_shopping_lists;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_publication_tables WHERE pubname = 'supabase_realtime' AND schemaname = 'public' AND tablename = 'rk_shop_items') THEN
+    ALTER PUBLICATION supabase_realtime ADD TABLE public.rk_shop_items;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_publication_tables WHERE pubname = 'supabase_realtime' AND schemaname = 'public' AND tablename = 'rk_staples') THEN
+    ALTER PUBLICATION supabase_realtime ADD TABLE public.rk_staples;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_publication_tables WHERE pubname = 'supabase_realtime' AND schemaname = 'public' AND tablename = 'rk_moments') THEN
+    ALTER PUBLICATION supabase_realtime ADD TABLE public.rk_moments;
+  END IF;
+END $$;
+
+-- ----------------------------------------------------------------------------
 -- Verifikasi cepat setelah apply (jalankan manual di SQL Editor):
 --   SELECT tablename FROM pg_tables
 --     WHERE schemaname = 'public' AND tablename LIKE 'rk_%' ORDER BY 1;
@@ -197,4 +229,11 @@ END $$;
 --   SELECT tablename, policyname, roles, cmd FROM pg_policies
 --     WHERE schemaname = 'public' AND tablename LIKE 'rk_%' ORDER BY 1;
 --   -- harus 4 policy, semuanya roles = {authenticated}.
+--   SELECT grantee, privilege_type FROM information_schema.role_table_grants
+--     WHERE table_schema = 'public' AND table_name LIKE 'rk_%'
+--     AND grantee = 'authenticated' ORDER BY 1, 2;
+--   -- harus 16 baris (4 tabel x SELECT/INSERT/UPDATE/DELETE).
+--   SELECT tablename FROM pg_publication_tables
+--     WHERE pubname = 'supabase_realtime' AND tablename LIKE 'rk_%' ORDER BY 1;
+--   -- harus 4 baris.
 -- ----------------------------------------------------------------------------
