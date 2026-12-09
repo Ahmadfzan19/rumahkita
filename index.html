@@ -1,0 +1,1175 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>RumahKita — Belanja, Menu, Stok, Dokumen &amp; Ingat</title>
+<meta name="description" content="RumahKita — aplikasi operasional rumah tangga Ahmad & Ayu: daftar belanja bersama, rencana menu, stok, dokumen keluarga, dan pengingat.">
+<meta name="theme-color" content="#0f766e">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
+<style>
+  [x-cloak] { display: none !important; }
+  html { -webkit-tap-highlight-color: transparent; }
+  body { font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  /* Lantai teks 12px — tidak ada teks di bawah 12px di aplikasi ini. */
+  .rk-scroll { scrollbar-width: thin; }
+  .rk-scroll::-webkit-scrollbar { height: 6px; width: 6px; }
+  .rk-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+  input[type="date"] { min-height: 44px; }
+  input[type="number"]::-webkit-outer-spin-button,
+  input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+  input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
+</style>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen" x-data="rkApp()" x-init="init()" x-cloak>
+
+<!-- ======================= HEADER ======================= -->
+<header x-show="view === 'app'" class="sticky top-0 z-30 bg-teal-700 text-white shadow">
+  <div class="max-w-xl mx-auto px-3 py-2.5 flex items-center gap-2">
+    <div class="flex items-center gap-2 min-w-0">
+      <span class="text-2xl leading-none" aria-hidden="true">🏠</span>
+      <div class="min-w-0">
+        <div class="font-bold text-base leading-tight truncate">RumahKita <span class="text-amber-300 text-xs font-semibold align-middle">• Fase 1</span></div>
+        <div class="text-xs text-teal-100 leading-tight truncate" x-text="myName ? ('Halo, ' + myName + ' 👋') : 'Rumah Ahmad &amp; Ayu'"></div>
+      </div>
+    </div>
+    <div class="flex-1"></div>
+    <a href="https://duitkita.my.id" target="_blank" rel="noopener"
+       class="shrink-0 inline-flex items-center gap-1 rounded-full bg-amber-500 hover:bg-amber-400 text-white text-xs font-semibold px-3 py-2 min-h-[36px]"
+       title="Buka DuitKita (aplikasi uang)">💰 DuitKita</a>
+    <button @click="logout()" class="shrink-0 rounded-full bg-teal-800 hover:bg-teal-900 text-white text-xs px-3 py-2 min-h-[36px]" title="Keluar">Keluar</button>
+  </div>
+</header>
+
+<main class="max-w-xl mx-auto px-3 pb-28">
+
+  <!-- ======================= LOADING ======================= -->
+  <div x-show="view === 'loading'" class="pt-24 text-center">
+    <div class="text-4xl mb-3" aria-hidden="true">🏠</div>
+    <p class="text-sm text-slate-500">Membuka RumahKita…</p>
+  </div>
+
+  <!-- ======================= LOGIN ======================= -->
+  <div x-show="view === 'login'" class="pt-10">
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
+      <div class="text-center mb-5">
+        <div class="text-5xl mb-2" aria-hidden="true">🏠</div>
+        <h1 class="text-xl font-bold text-teal-800">RumahKita</h1>
+        <p class="text-sm text-slate-500 mt-1">Satu rumah, dua HP — belanja, menu, stok, dokumen, dan pengingat.</p>
+      </div>
+      <form @submit.prevent="login()">
+        <label class="block text-xs font-semibold text-slate-600 mb-1" for="rk-email">Email</label>
+        <input id="rk-email" type="email" required autocomplete="email" x-model="email" placeholder="email kamu"
+               class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm mb-3 focus:outline-none focus:ring-2 focus:ring-teal-500">
+        <label class="block text-xs font-semibold text-slate-600 mb-1" for="rk-password">Kata sandi</label>
+        <input id="rk-password" type="password" required autocomplete="current-password" x-model="password" placeholder="kata sandi DuitKita kamu"
+               class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm mb-3 focus:outline-none focus:ring-2 focus:ring-teal-500">
+        <p x-show="authError" x-text="authError" class="text-xs text-rose-600 mb-3"></p>
+        <button type="submit" :disabled="busy"
+                class="w-full rounded-xl bg-teal-600 hover:bg-teal-700 disabled:opacity-60 text-white font-semibold text-sm py-3 min-h-[44px]"
+                x-text="busy ? 'Masuk…' : 'Masuk'"></button>
+      </form>
+      <p class="text-xs text-slate-400 text-center mt-4">Masuk dengan akun DuitKita kamu. Hanya Ahmad dan Ayu yang bisa masuk — akun lain ditolak.</p>
+    </div>
+    <p class="text-xs text-slate-400 text-center mt-4">RumahKita pendamping DuitKita — uang tetap diurus DuitKita, rumah diurus di sini.</p>
+  </div>
+
+  <!-- ======================= AKUN DITOLAK ======================= -->
+  <div x-show="view === 'denied'" class="pt-10">
+    <div class="bg-white rounded-2xl shadow-sm border border-rose-200 p-5 text-center">
+      <div class="text-4xl mb-2" aria-hidden="true">🔒</div>
+      <h1 class="text-base font-bold text-slate-800">Akun ini bukan anggota RumahKita</h1>
+      <p class="text-sm text-slate-500 mt-2">RumahKita hanya untuk Ahmad dan Ayu. Coba masuk dengan akun lain, atau hubungi Ahmad bila kamu merasa ini salah.</p>
+      <button @click="logout()" class="mt-4 rounded-xl bg-teal-600 text-white font-semibold text-sm px-5 py-2.5 min-h-[44px]">Kembali ke layar masuk</button>
+    </div>
+  </div>
+
+  <!-- ======================= TABEL BELUM DISIAPKAN ======================= -->
+  <div x-show="view === 'schema'" class="pt-10">
+    <div class="bg-white rounded-2xl shadow-sm border border-amber-300 p-5">
+      <div class="text-4xl mb-2" aria-hidden="true">🧱</div>
+      <h1 class="text-base font-bold text-slate-800">Tabel RumahKita belum disiapkan</h1>
+      <p class="text-sm text-slate-500 mt-2">Aplikasi sudah terhubung ke Supabase, tapi tabel <code class="text-xs bg-slate-100 px-1 rounded">rk_*</code> belum ada di proyek. Minta Ahmad menjalankan berkas <code class="text-xs bg-slate-100 px-1 rounded">sql/001_rumahkita_fase1.sql</code> di SQL Editor Supabase (uji rollback dulu), lalu buka lagi aplikasi ini.</p>
+      <p class="text-xs text-slate-400 mt-2" x-text="schemaDetail"></p>
+      <button @click="retryAfterSchema()" class="mt-4 rounded-xl bg-teal-600 text-white font-semibold text-sm px-5 py-2.5 min-h-[44px]">Coba lagi</button>
+      <button @click="logout()" class="mt-2 ml-2 rounded-xl bg-slate-200 text-slate-700 font-semibold text-sm px-5 py-2.5 min-h-[44px]">Keluar</button>
+    </div>
+  </div>
+
+  <!-- ======================= APLIKASI ======================= -->
+  <div x-show="view === 'app'">
+
+    <!-- Banner perhatian (Beranda) -->
+    <button x-show="tab === 'belanja' && attentionCount() > 0" @click="switchTab('ingat')"
+            class="w-full mt-3 rounded-2xl bg-amber-100 border border-amber-300 px-4 py-3 text-left flex items-center gap-2">
+      <span class="text-xl" aria-hidden="true">🔔</span>
+      <span class="text-sm font-semibold text-amber-900" x-text="attentionCount() + ' hal perlu perhatian minggu ini — lihat'"></span>
+      <span class="ml-auto text-amber-700 font-bold" aria-hidden="true">›</span>
+    </button>
+
+    <!-- ============ TAB: BELANJA ============ -->
+    <section x-show="tab === 'belanja'" class="mt-3">
+      <div x-show="shopView === 'list'">
+        <!-- Pemilih daftar -->
+        <div class="flex gap-2 overflow-x-auto rk-scroll pb-1 -mx-1 px-1">
+          <template x-for="l in lists" :key="l.id">
+            <button @click="selectList(l.id)"
+                    class="shrink-0 rounded-full px-3 py-2 text-xs font-semibold border min-h-[36px]"
+                    :class="l.id === activeListId ? 'bg-teal-600 text-white border-teal-600' : 'bg-white text-slate-700 border-slate-300'">
+              <span x-text="(l.is_primary ? '⭐ ' : '') + l.name"></span>
+              <span class="opacity-80" x-text="' • ' + undoneCount(l.id)"></span>
+            </button>
+          </template>
+          <button @click="showNewList = !showNewList"
+                  class="shrink-0 rounded-full px-3 py-2 text-xs font-semibold border border-dashed border-teal-600 text-teal-700 bg-teal-50 min-h-[36px]">+ Daftar baru</button>
+        </div>
+        <div x-show="showNewList" class="mt-2 bg-white rounded-2xl border border-slate-200 p-3 flex gap-2">
+          <input type="text" x-model="newListName" placeholder="Nama daftar, mis. Pasar — Sabtu" maxlength="60"
+                 class="flex-1 min-w-0 rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500">
+          <button @click="createList()" :disabled="!newListName.trim()"
+                  class="rounded-xl bg-teal-600 disabled:opacity-50 text-white font-semibold text-sm px-4 py-2.5 min-h-[44px]">Buat</button>
+        </div>
+
+        <template x-if="activeList">
+          <div>
+            <!-- Kepala daftar -->
+            <div class="mt-3 flex items-start gap-2">
+              <div class="min-w-0 flex-1">
+                <h2 class="text-base font-bold truncate" x-text="activeList.name"></h2>
+                <p class="text-xs text-slate-500" x-text="doneCount() + ' dari ' + items.length + ' terbeli' + (activeList.is_primary ? ' • Daftar utama' : '')"></p>
+              </div>
+              <button x-show="!activeList.is_primary" @click="setPrimary(activeList)"
+                      class="shrink-0 rounded-full bg-white border border-slate-300 text-xs font-semibold px-3 py-2 min-h-[36px]">⭐ Jadikan utama</button>
+            </div>
+
+            <!-- Item belum dibeli, dikelompokkan per bagian toko -->
+            <template x-for="sec in SECTIONS" :key="sec">
+              <div x-show="itemsBySection(sec, false).length > 0" class="mt-3">
+                <h3 class="text-xs font-bold text-slate-500 uppercase tracking-wide mb-1" x-text="sec"></h3>
+                <div class="bg-white rounded-2xl border border-slate-200 divide-y divide-slate-100 overflow-hidden">
+                  <template x-for="it in itemsBySection(sec, false)" :key="it.id">
+                    <div class="flex items-center gap-2 px-3 py-2">
+                      <button @click="toggleItem(it)" :aria-label="'Tandai terbeli: ' + it.name"
+                              class="shrink-0 w-11 h-11 rounded-full border-2 border-slate-300 bg-white text-transparent flex items-center justify-center text-lg">✓</button>
+                      <div class="min-w-0 flex-1">
+                        <div class="text-sm font-semibold truncate" x-text="it.name"></div>
+                        <div class="text-xs text-slate-500 truncate">
+                          <span x-text="fmtQty(it)"></span>
+                          <span x-show="it.note" x-text="' • ' + it.note"></span>
+                          <span x-text="' • ' + (it.created_by_name || '—')"></span>
+                        </div>
+                        <div x-show="it.failed" class="text-xs text-rose-600 font-semibold">⚠ Belum terkirim — ketuk centang lagi untuk coba kirim</div>
+                      </div>
+                      <button @click="removeItem(it)" class="shrink-0 text-slate-400 hover:text-rose-600 text-lg px-2 min-h-[44px] min-w-[44px]" :aria-label="'Hapus ' + it.name">✕</button>
+                    </div>
+                  </template>
+                </div>
+              </div>
+            </template>
+
+            <!-- Sudah dibeli -->
+            <div x-show="itemsBySection(null, true).length > 0" class="mt-4">
+              <h3 class="text-xs font-bold text-slate-500 uppercase tracking-wide mb-1">Sudah dibeli</h3>
+              <div class="bg-white rounded-2xl border border-slate-200 divide-y divide-slate-100 overflow-hidden">
+                <template x-for="it in itemsBySection(null, true)" :key="it.id">
+                  <div class="flex items-center gap-2 px-3 py-2">
+                    <button @click="toggleItem(it)" :aria-label="'Batalkan terbeli: ' + it.name"
+                            class="shrink-0 w-11 h-11 rounded-full border-2 border-teal-600 bg-teal-600 text-white flex items-center justify-center text-lg">✓</button>
+                    <div class="min-w-0 flex-1">
+                      <div class="text-sm font-semibold truncate line-through text-slate-400" x-text="it.name"></div>
+                      <div class="text-xs text-slate-400 truncate">
+                        <span x-text="fmtQty(it)"></span>
+                        <span x-show="it.done_by_name" x-text="' • dibeli oleh ' + it.done_by_name"></span>
+                      </div>
+                    </div>
+                    <button x-show="!isStaple(it.name)" @click="addStapleFromItem(it)"
+                            class="shrink-0 rounded-full bg-amber-100 border border-amber-300 text-amber-800 text-xs font-semibold px-2.5 py-1.5">＋ Langganan</button>
+                    <button @click="removeItem(it)" class="shrink-0 text-slate-400 hover:text-rose-600 text-lg px-2 min-h-[44px] min-w-[44px]" :aria-label="'Hapus ' + it.name">✕</button>
+                  </div>
+                </template>
+              </div>
+            </div>
+
+            <p x-show="items.length === 0" class="text-sm text-slate-500 text-center py-6">Daftar ini masih kosong. Tambah bahan di bawah, atau isi dari langganan.</p>
+
+            <!-- Tambah cepat -->
+            <div class="mt-4 bg-white rounded-2xl border border-slate-200 p-3">
+              <div class="text-xs font-bold text-slate-500 uppercase tracking-wide mb-2">Tambah bahan</div>
+              <input type="text" x-model="addName" @input="onAddNameInput()" placeholder="Nama bahan, mis. Beras" maxlength="80"
+                     class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm mb-2 focus:outline-none focus:ring-2 focus:ring-teal-500">
+              <div class="flex gap-2">
+                <input type="number" x-model.number="addQty" min="0.1" step="0.1" aria-label="Jumlah"
+                       class="w-20 rounded-xl border border-slate-300 px-2 py-2.5 text-sm text-center focus:outline-none focus:ring-2 focus:ring-teal-500">
+                <select x-model="addUnit" aria-label="Satuan" class="rounded-xl border border-slate-300 px-2 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-teal-500">
+                  <template x-for="u in UNITS" :key="u"><option :value="u" x-text="u"></option></template>
+                </select>
+                <select x-model="addSection" aria-label="Bagian toko" class="flex-1 min-w-0 rounded-xl border border-slate-300 px-2 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-teal-500">
+                  <template x-for="s in SECTIONS" :key="s"><option :value="s" x-text="s"></option></template>
+                </select>
+                <button @click="addItem()" :disabled="!addName.trim()"
+                        class="rounded-xl bg-teal-600 disabled:opacity-50 text-white font-bold text-base px-4 min-h-[44px] min-w-[48px]">＋</button>
+              </div>
+              <input type="text" x-model="addNote" placeholder="Catatan (opsional, mis. yang murah aja)" maxlength="80"
+                     class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm mt-2 focus:outline-none focus:ring-2 focus:ring-teal-500">
+              <p x-show="addGuess" class="text-xs text-teal-700 mt-2" x-text="addGuess"></p>
+            </div>
+
+            <!-- Aksi daftar -->
+            <div class="mt-3 grid grid-cols-3 gap-2">
+              <button @click="shopView = 'staples'" class="rounded-xl bg-white border border-slate-300 text-sm font-semibold py-2.5 min-h-[44px]">🔖 Langganan</button>
+              <button @click="shopView = 'archive'" class="rounded-xl bg-white border border-slate-300 text-sm font-semibold py-2.5 min-h-[44px]">🗄 Arsip</button>
+              <button @click="openFinish()" :disabled="items.length === 0"
+                      class="rounded-xl bg-teal-600 disabled:opacity-50 text-white text-sm font-semibold py-2.5 min-h-[44px]">✅ Selesai belanja</button>
+            </div>
+            <p x-show="rtStatus === 'error'" class="text-xs text-rose-600 mt-2">⚠ Koneksi realtime putus — daftar terakhir tetap terbaca. Perubahan akan dikirim ulang saat koneksi kembali.</p>
+            <p x-show="offline" class="text-xs text-amber-700 mt-2">⚠ Kamu sedang offline — menampilkan data terakhir yang tersimpan di HP ini.</p>
+          </div>
+        </template>
+        <div x-show="!activeList && lists.length === 0" class="mt-6 bg-white rounded-2xl border border-slate-200 p-5 text-center">
+          <div class="text-4xl mb-2" aria-hidden="true">🛒</div>
+          <p class="text-sm font-semibold">Belum ada daftar belanja</p>
+          <p class="text-xs text-slate-500 mt-1">Buat daftar pertama kamu di atas — mis. "Pasar — Sabtu".</p>
+        </div>
+      </div>
+
+      <!-- ===== Langganan ===== -->
+      <div x-show="shopView === 'staples'">
+        <div class="mt-3 flex items-center gap-2">
+          <button @click="shopView = 'list'" class="rounded-full bg-white border border-slate-300 text-xs font-semibold px-3 py-2 min-h-[36px]">‹ Kembali</button>
+          <h2 class="text-base font-bold">Daftar Langganan</h2>
+        </div>
+        <p class="text-xs text-slate-500 mt-1">Bahan pokok yang kamu beli berulang. Satu ketuk mengisinya ke daftar aktif.</p>
+        <button @click="fillFromStaples()" :disabled="!activeList || staples.length === 0"
+                class="mt-3 w-full rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-white font-semibold text-sm py-3 min-h-[44px]"
+                x-text="activeList ? 'Isi daftar ' + activeList.name + ' dari langganan' : 'Pilih daftar dulu di layar Belanja'"></button>
+        <div class="mt-3 bg-white rounded-2xl border border-slate-200 p-3">
+          <div class="text-xs font-bold text-slate-500 uppercase tracking-wide mb-2">Tambah langganan</div>
+          <div class="flex gap-2">
+            <input type="text" x-model="stapleName" placeholder="Nama bahan, mis. Telur" maxlength="80"
+                   class="flex-1 min-w-0 rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500">
+            <input type="number" x-model.number="stapleQty" min="0.1" step="0.1" aria-label="Jumlah"
+                   class="w-20 rounded-xl border border-slate-300 px-2 py-2.5 text-sm text-center focus:outline-none focus:ring-2 focus:ring-teal-500">
+            <select x-model="stapleUnit" aria-label="Satuan" class="rounded-xl border border-slate-300 px-2 py-2.5 text-sm bg-white">
+              <template x-for="u in UNITS" :key="u"><option :value="u" x-text="u"></option></template>
+            </select>
+            <button @click="addStaple()" :disabled="!stapleName.trim()" class="rounded-xl bg-teal-600 disabled:opacity-50 text-white font-bold text-base px-4 min-h-[44px]">＋</button>
+          </div>
+          <select x-model="stapleSection" aria-label="Bagian toko" class="w-full rounded-xl border border-slate-300 px-2 py-2.5 text-sm bg-white mt-2">
+            <template x-for="s in SECTIONS" :key="s"><option :value="s" x-text="s"></option></template>
+          </select>
+        </div>
+        <div class="mt-3 bg-white rounded-2xl border border-slate-200 divide-y divide-slate-100 overflow-hidden">
+          <template x-for="st in staples" :key="st.id">
+            <div class="flex items-center gap-2 px-3 py-2.5">
+              <div class="min-w-0 flex-1">
+                <div class="text-sm font-semibold truncate" x-text="st.name"></div>
+                <div class="text-xs text-slate-500" x-text="fmtQty(st) + ' • ' + st.section"></div>
+              </div>
+              <button @click="deleteStaple(st)" class="shrink-0 text-slate-400 hover:text-rose-600 text-lg px-2 min-h-[44px] min-w-[44px]" :aria-label="'Hapus langganan ' + st.name">✕</button>
+            </div>
+          </template>
+          <p x-show="staples.length === 0" class="text-sm text-slate-500 text-center py-5 px-3">Belum ada langganan. Bahan yang sering kamu beli bisa ditambah di sini — atau lewat tombol "＋ Langganan" pada bahan yang sudah dibeli.</p>
+        </div>
+      </div>
+
+      <!-- ===== Arsip ===== -->
+      <div x-show="shopView === 'archive'">
+        <div class="mt-3 flex items-center gap-2">
+          <button @click="shopView = 'list'" class="rounded-full bg-white border border-slate-300 text-xs font-semibold px-3 py-2 min-h-[36px]">‹ Kembali</button>
+          <h2 class="text-base font-bold">Arsip Belanja</h2>
+        </div>
+        <p class="text-xs text-slate-500 mt-1">Daftar yang sudah selesai — lihat saja, atau pakai lagi sebagai templat.</p>
+        <div class="mt-3 space-y-2">
+          <template x-for="al in archiveLists" :key="al.id">
+            <div class="bg-white rounded-2xl border border-slate-200 p-3">
+              <div class="flex items-center gap-2">
+                <div class="min-w-0 flex-1">
+                  <div class="text-sm font-semibold truncate" x-text="al.name"></div>
+                  <div class="text-xs text-slate-500" x-text="'Selesai ' + fmtDate(al.done_at)"></div>
+                </div>
+                <button @click="toggleArchive(al.id)" class="shrink-0 rounded-full bg-slate-100 border border-slate-300 text-xs font-semibold px-3 py-2 min-h-[36px]" x-text="expandedArchive === al.id ? 'Tutup' : 'Lihat'"></button>
+                <button @click="reuseList(al)" class="shrink-0 rounded-full bg-teal-600 text-white text-xs font-semibold px-3 py-2 min-h-[36px]">Pakai lagi</button>
+              </div>
+              <div x-show="expandedArchive === al.id" class="mt-2 border-t border-slate-100 pt-2">
+                <template x-for="it in archiveItems[al.id] || []" :key="it.id">
+                  <div class="text-sm py-1 flex justify-between gap-2">
+                    <span class="truncate" x-text="it.name"></span>
+                    <span class="text-xs text-slate-500 shrink-0" x-text="fmtQty(it)"></span>
+                  </div>
+                </template>
+                <p x-show="!(archiveItems[al.id] || []).length" class="text-xs text-slate-400">Memuat…</p>
+              </div>
+            </div>
+          </template>
+          <p x-show="archiveLists.length === 0" class="text-sm text-slate-500 text-center py-6 bg-white rounded-2xl border border-slate-200">Belum ada daftar yang selesai.</p>
+        </div>
+      </div>
+
+      <!-- ===== Modal Selesai belanja ===== -->
+      <div x-show="finishOpen" class="fixed inset-0 z-40 flex items-end sm:items-center justify-center bg-black/40 p-3" @click.self="finishOpen = false">
+        <div class="bg-white rounded-2xl w-full max-w-md p-5">
+          <h3 class="text-base font-bold">Selesai belanja</h3>
+          <p class="text-sm text-slate-500 mt-1" x-text="'Arsipkan daftar ' + (activeList ? activeList.name : '') + '?'"></p>
+          <label class="block text-xs font-semibold text-slate-600 mt-4 mb-1" for="rk-total">Total belanja (opsional, rupiah)</label>
+          <input id="rk-total" type="number" x-model="finishTotal" min="0" step="500" placeholder="mis. 185000"
+                 class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500">
+          <p class="text-xs text-slate-400 mt-1">Total dipakai untuk tawaran "Catat ke DuitKita". Bila dikosongkan, tawaran itu tidak muncul.</p>
+          <div x-show="finishDone" class="mt-4 rounded-2xl bg-teal-50 border border-teal-200 p-3">
+            <p class="text-sm font-semibold text-teal-900">Daftar diarsipkan ✓</p>
+            <template x-if="finishText">
+              <div>
+                <p class="text-xs text-slate-500 mt-2">Teks untuk Catat Cepat DuitKita:</p>
+                <p class="text-sm font-mono bg-white border border-slate-200 rounded-lg px-2 py-1.5 mt-1" x-text="finishText"></p>
+                <div class="flex gap-2 mt-3">
+                  <button @click="copyFinishText()" class="flex-1 rounded-xl bg-teal-600 text-white font-semibold text-sm py-2.5 min-h-[44px]" x-text="copied ? 'Tersalin ✓' : '📋 Salin teks'"></button>
+                  <a href="https://duitkita.my.id" target="_blank" rel="noopener" class="flex-1 text-center rounded-xl bg-amber-500 text-white font-semibold text-sm py-2.5 leading-[26px]">💰 Buka DuitKita</a>
+                </div>
+                <p class="text-xs text-slate-400 mt-2">Tempel teksnya di Catat Cepat DuitKita, periksa kategorinya, lalu simpan di sana seperti biasa.</p>
+              </div>
+            </template>
+          </div>
+          <div class="flex gap-2 mt-4" x-show="!finishDone">
+            <button @click="finishOpen = false" class="flex-1 rounded-xl bg-slate-200 text-slate-700 font-semibold text-sm py-2.5 min-h-[44px]">Batal</button>
+            <button @click="finishShopping()" class="flex-1 rounded-xl bg-teal-600 text-white font-semibold text-sm py-2.5 min-h-[44px]">Arsipkan daftar</button>
+          </div>
+          <button x-show="finishDone" @click="finishOpen = false" class="mt-3 w-full rounded-xl bg-slate-200 text-slate-700 font-semibold text-sm py-2.5 min-h-[44px]">Tutup</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ TAB: SEGERA (Stok / Menu / Dokumen) ============ -->
+    <section x-show="tab === 'stok' || tab === 'menu' || tab === 'dokumen'" class="mt-3">
+      <div class="bg-white rounded-2xl border border-slate-200 p-6 text-center">
+        <div class="text-5xl mb-3" aria-hidden="true" x-text="tab === 'stok' ? '📦' : tab === 'menu' ? '🍳' : '🗂️'"></div>
+        <span class="inline-block rounded-full bg-amber-100 border border-amber-300 text-amber-800 text-xs font-bold px-3 py-1"
+              x-text="tab === 'stok' ? 'Segera — Fase 2' : tab === 'menu' ? 'Segera — Fase 3' : 'Segera — Fase 4'"></span>
+        <h2 class="text-base font-bold mt-3" x-text="tab === 'stok' ? 'Stok' : tab === 'menu' ? 'Menu' : 'Dokumen'"></h2>
+        <p class="text-sm text-slate-500 mt-1" x-text="tab === 'stok' ? 'Stok dapur & barang, garansi, dan jadwal servis berkala — termasuk pengingat kedaluwarsa di tab Ingat.' : tab === 'menu' ? 'Buku resep dan rencana masak seminggu — sekali ketuk jadi daftar belanja, dikurangi stok yang masih ada.' : 'Arsip dokumen keluarga — Buku Nikah, KK, KTP, SIM, STNK, dan polis — lengkap dengan pengingat kedaluwarsa.'"></p>
+        <p class="text-xs text-slate-400 mt-3">Fase 1 fokus ke Belanja &amp; Ingat dulu. Modul ini menyusul setelah Belanja terbukti kepakai berdua.</p>
+        <button @click="switchTab('belanja')" class="mt-4 rounded-xl bg-teal-600 text-white font-semibold text-sm px-5 py-2.5 min-h-[44px]">Kembali ke Belanja</button>
+      </div>
+    </section>
+
+    <!-- ============ TAB: INGAT ============ -->
+    <section x-show="tab === 'ingat'" class="mt-3">
+      <div x-show="ingatView === 'attention' || ingatView === 'moments'">
+        <div class="flex items-center gap-2">
+          <h2 class="text-base font-bold flex-1">Perlu Perhatian</h2>
+          <button @click="ingatView = 'moments'" class="rounded-full bg-white border border-slate-300 text-xs font-semibold px-3 py-2 min-h-[36px]">🎂 Momen</button>
+          <button @click="openMomentForm(null)" class="rounded-full bg-teal-600 text-white text-xs font-semibold px-3 py-2 min-h-[36px]">+ Momen baru</button>
+        </div>
+
+        <!-- Daftar perhatian -->
+        <div x-show="ingatView === 'attention'">
+          <template x-for="grp in attentionGroups()" :key="grp.key">
+            <div x-show="grp.items.length > 0" class="mt-3">
+              <h3 class="text-xs font-bold uppercase tracking-wide mb-1"
+                  :class="grp.key === 'overdue' ? 'text-rose-600' : grp.key === 'week' ? 'text-amber-700' : 'text-slate-500'"
+                  x-text="grp.label"></h3>
+              <div class="bg-white rounded-2xl border border-slate-200 divide-y divide-slate-100 overflow-hidden">
+                <template x-for="m in grp.items" :key="m.id">
+                  <button @click="openMomentDetail(m)" class="w-full text-left flex items-center gap-3 px-3 py-3 min-h-[56px]">
+                    <span class="text-2xl shrink-0" aria-hidden="true" x-text="KIND_ICON[m.kind] || '⭐'"></span>
+                    <span class="min-w-0 flex-1">
+                      <span class="block text-sm font-semibold truncate" x-text="m.title"></span>
+                      <span class="block text-xs text-slate-500 truncate" x-text="fmtMomentLine(m)"></span>
+                    </span>
+                    <span class="shrink-0 text-xs font-bold rounded-full px-2.5 py-1"
+                          :class="grp.key === 'overdue' ? 'bg-rose-100 text-rose-700' : grp.key === 'week' ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-600'"
+                          x-text="countdownText(m)"></span>
+                  </button>
+                </template>
+              </div>
+            </div>
+          </template>
+          <p x-show="attentionCount() === 0 && moments.length > 0" class="text-sm text-slate-500 text-center py-6 bg-white rounded-2xl border border-slate-200 mt-3">Tidak ada yang perlu perhatian minggu ini. 🎉</p>
+          <p x-show="moments.length === 0" class="text-sm text-slate-500 text-center py-6 bg-white rounded-2xl border border-slate-200 mt-3">Belum ada momen. Tambah ulang tahun, hari jadi, atau acara keluarga — biar tidak ada yang terlewat.</p>
+          <p class="text-xs text-slate-400 mt-3">Umpan otomatis dari Stok &amp; Dokumen menyala di Fase 2 &amp; 4 — untuk sekarang momen diisi manual.</p>
+        </div>
+
+        <!-- Kelola momen -->
+        <div x-show="ingatView === 'moments'">
+          <div class="mt-3 bg-white rounded-2xl border border-slate-200 divide-y divide-slate-100 overflow-hidden">
+            <template x-for="m in momentsSorted()" :key="m.id">
+              <div class="flex items-center gap-2 px-3 py-2.5">
+                <span class="text-2xl shrink-0" aria-hidden="true" x-text="KIND_ICON[m.kind] || '⭐'"></span>
+                <button @click="openMomentDetail(m)" class="min-w-0 flex-1 text-left">
+                  <span class="block text-sm font-semibold truncate" x-text="m.title"></span>
+                  <span class="block text-xs text-slate-500 truncate" x-text="fmtMomentLine(m)"></span>
+                </button>
+                <button @click="openMomentForm(m)" class="shrink-0 text-slate-500 text-xs font-semibold px-2 min-h-[44px]">Ubah</button>
+                <button @click="deleteMoment(m)" class="shrink-0 text-slate-400 hover:text-rose-600 text-lg px-2 min-h-[44px]" :aria-label="'Hapus ' + m.title">✕</button>
+              </div>
+            </template>
+            <p x-show="moments.length === 0" class="text-sm text-slate-500 text-center py-5 px-3">Belum ada momen.</p>
+          </div>
+          <button @click="ingatView = 'attention'" class="mt-3 rounded-full bg-white border border-slate-300 text-xs font-semibold px-3 py-2 min-h-[36px]">‹ Kembali ke Perlu Perhatian</button>
+        </div>
+      </div>
+
+      <!-- Form momen -->
+      <div x-show="ingatView === 'form'" class="mt-3 bg-white rounded-2xl border border-slate-200 p-4">
+        <h3 class="text-base font-bold" x-text="editingMomentId ? 'Ubah momen' : 'Momen baru'"></h3>
+        <label class="block text-xs font-semibold text-slate-600 mt-3 mb-1">Judul</label>
+        <input type="text" x-model="mTitle" placeholder="mis. Ulang tahun Ayu" maxlength="80"
+               class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500">
+        <div class="grid grid-cols-2 gap-2 mt-2">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Tanggal</label>
+            <input type="date" x-model="mDate" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-teal-500">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Jenis</label>
+            <select x-model="mKind" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-teal-500">
+              <option value="birthday">🎂 Ulang tahun</option>
+              <option value="anniversary">💍 Hari jadi</option>
+              <option value="event">📅 Acara</option>
+              <option value="other">⭐ Lainnya</option>
+            </select>
+          </div>
+        </div>
+        <label class="block text-xs font-semibold text-slate-600 mt-2 mb-1">Siapa? (opsional)</label>
+        <input type="text" x-model="mPerson" placeholder="mis. Ayu" maxlength="40" list="rk-persons"
+               class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500">
+        <datalist id="rk-persons"><option value="Ahmad"></option><option value="Ayu"></option><option value="Mamake"></option></datalist>
+        <label class="flex items-center gap-2 mt-3 text-sm">
+          <input type="checkbox" x-model="mYearly" class="w-5 h-5 accent-teal-600"> Berulang setiap tahun
+        </label>
+        <label class="block text-xs font-semibold text-slate-600 mt-3 mb-1">Ide kado / catatan</label>
+        <textarea x-model="mGift" rows="2" placeholder="mis. Ayu pernah bilang pengin…" maxlength="300"
+                  class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"></textarea>
+        <div class="flex gap-2 mt-4">
+          <button @click="ingatView = editingMomentId ? 'detail' : 'attention'" class="flex-1 rounded-xl bg-slate-200 text-slate-700 font-semibold text-sm py-2.5 min-h-[44px]">Batal</button>
+          <button @click="saveMoment()" :disabled="!mTitle.trim() || !mDate" class="flex-1 rounded-xl bg-teal-600 disabled:opacity-50 text-white font-semibold text-sm py-2.5 min-h-[44px]">Simpan</button>
+        </div>
+      </div>
+
+      <!-- Detail momen -->
+      <div x-show="ingatView === 'detail' && selectedMoment" class="mt-3 bg-white rounded-2xl border border-slate-200 p-5 text-center">
+        <div class="text-5xl mb-2" aria-hidden="true" x-text="KIND_ICON[selectedMoment.kind] || '⭐'"></div>
+        <h3 class="text-lg font-bold" x-text="selectedMoment.title"></h3>
+        <p class="text-2xl font-bold text-teal-700 mt-2" x-text="countdownText(selectedMoment)"></p>
+        <p class="text-sm text-slate-500" x-text="fmtMomentLine(selectedMoment)"></p>
+        <div x-show="selectedMoment.gift_notes" class="mt-4 text-left rounded-2xl bg-amber-50 border border-amber-200 p-3">
+          <div class="text-xs font-bold text-amber-800 uppercase tracking-wide">Ide kado / catatan</div>
+          <p class="text-sm text-slate-700 mt-1" x-text="selectedMoment.gift_notes"></p>
+        </div>
+        <div class="flex gap-2 mt-5">
+          <button @click="ingatView = 'attention'; selectedMoment = null" class="flex-1 rounded-xl bg-slate-200 text-slate-700 font-semibold text-sm py-2.5 min-h-[44px]">‹ Kembali</button>
+          <button @click="openMomentForm(selectedMoment)" class="flex-1 rounded-xl bg-teal-600 text-white font-semibold text-sm py-2.5 min-h-[44px]">Ubah</button>
+          <button @click="deleteMoment(selectedMoment); selectedMoment = null; ingatView = 'attention'" class="flex-1 rounded-xl bg-rose-100 text-rose-700 font-semibold text-sm py-2.5 min-h-[44px]">Hapus</button>
+        </div>
+      </div>
+    </section>
+
+    <p class="text-xs text-slate-400 text-center mt-8">RumahKita Fase 1 • Data tersimpan di proyek Supabase yang sama dengan DuitKita • Hanya Ahmad &amp; Ayu</p>
+  </div>
+
+  <!-- ======================= NAV BAWAH ======================= -->
+  <nav x-show="view === 'app'" class="fixed bottom-0 left-0 right-0 z-30 bg-white border-t border-slate-200 shadow-[0_-2px_8px_rgba(0,0,0,0.04)]">
+    <div class="max-w-xl mx-auto grid grid-cols-5">
+      <template x-for="t in TABS" :key="t.id">
+        <button @click="switchTab(t.id)" class="relative flex flex-col items-center gap-0.5 py-2 min-h-[56px]"
+                :class="tab === t.id ? 'text-teal-700' : 'text-slate-400'">
+          <span class="text-xl leading-none" aria-hidden="true" x-text="t.icon"></span>
+          <span class="text-xs font-semibold" x-text="t.label"></span>
+          <span x-show="t.id === 'ingat' && attentionCount() > 0"
+                class="absolute top-1 right-1/2 translate-x-4 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-xs font-bold flex items-center justify-center"
+                x-text="attentionCount()"></span>
+          <span x-show="t.soon" class="absolute top-1 right-1/2 translate-x-5 rounded-full bg-amber-100 border border-amber-300 text-amber-800 text-xs font-bold px-1.5 leading-[16px]">segera</span>
+        </button>
+      </template>
+    </div>
+  </nav>
+
+  <!-- ======================= TOAST ======================= -->
+  <div x-show="toast" x-text="toast"
+       class="fixed left-1/2 -translate-x-1/2 bottom-20 z-50 bg-slate-800 text-white text-sm font-semibold rounded-full px-4 py-2.5 shadow-lg max-w-[90vw] text-center"></div>
+</main>
+
+<script>
+/* ==========================================================================
+   RumahKita — Fase 1
+   Satu berkas HTML: Alpine.js + Tailwind + Supabase JS (pola DuitKita).
+   Supabase URL + anon key diambil dari file deploy DuitKita yang sudah
+   publik (anon key memang dirancang untuk client app).
+   ========================================================================== */
+const RK_SUPABASE_URL = 'https://uliicezzhskilbodlqlk.supabase.co';
+const RK_SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVsaWljZXp6aHNraWxib2RscWxrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU5MzI5OTIsImV4cCI6MjExMTUwODk5Mn0.QwOjVwpeqiaisVAPU26EmgvMSRo8ETnyZFj1WkQwW80';
+const RK_SECTIONS = ['Sayur & Buah', 'Daging & Protein', 'Sembako', 'Bumbu', 'Susu & Olahan', 'Kebersihan', 'Lainnya'];
+const RK_UNITS = ['kg', 'gram', 'liter', 'bungkus', 'ikat', 'butir', 'bebas'];
+const RK_TABS = [
+  { id: 'belanja', label: 'Belanja', icon: '🛒', soon: false },
+  { id: 'stok', label: 'Stok', icon: '📦', soon: true },
+  { id: 'menu', label: 'Menu', icon: '🍳', soon: true },
+  { id: 'dokumen', label: 'Dokumen', icon: '🗂️', soon: true },
+  { id: 'ingat', label: 'Ingat', icon: '🔔', soon: false },
+];
+const RK_KIND_ICON = { birthday: '🎂', anniversary: '💍', event: '📅', other: '⭐' };
+const RK_NAME_BY_EMAIL = { 'ahmadfaojan95@gmail.com': 'Ahmad', 'triarmarahayu23@gmail.com': 'Ayu' };
+const RK_CACHE_KEY = 'rk_cache_v1';
+
+function rkNormName(s) {
+  return (s || '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+window.rkApp = function () {
+  return {
+    /* ---------- konstanta template ---------- */
+    SECTIONS: RK_SECTIONS,
+    UNITS: RK_UNITS,
+    TABS: RK_TABS,
+    KIND_ICON: RK_KIND_ICON,
+
+    /* ---------- auth & status ---------- */
+    sb: null,
+    view: 'loading', // loading | login | denied | schema | app
+    user: null,
+    myName: '',
+    householdId: '',
+    email: '',
+    password: '',
+    authError: '',
+    busy: false,
+    schemaError: false,
+    schemaDetail: '',
+    _enteredId: null,
+
+    /* ---------- navigasi ---------- */
+    tab: 'belanja',
+
+    /* ---------- data ---------- */
+    lists: [],
+    archiveLists: [],
+    activeListId: null,
+    items: [],
+    itemCounts: {},
+    staples: [],
+    moments: [],
+    archiveItems: {},
+    offline: false,
+    rtStatus: 'idle',
+    rtChannel: null,
+
+    /* ---------- ui belanja ---------- */
+    shopView: 'list', // list | staples | archive
+    showNewList: false,
+    newListName: '',
+    addName: '', addQty: 1, addUnit: 'bebas', addSection: 'Lainnya', addNote: '', addGuess: '',
+    stapleName: '', stapleQty: 1, stapleUnit: 'bebas', stapleSection: 'Lainnya',
+    expandedArchive: null,
+    finishOpen: false, finishTotal: '', finishDone: false, finishText: '', copied: false,
+
+    /* ---------- ui ingat ---------- */
+    ingatView: 'attention', // attention | moments | form | detail
+    selectedMoment: null,
+    editingMomentId: null,
+    mTitle: '', mDate: '', mYearly: false, mKind: 'event', mPerson: '', mGift: '',
+
+    toast: '',
+    _toastTimer: null,
+
+    /* ================= init & auth ================= */
+    async init() {
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('sw.js').catch(() => {});
+      }
+      try {
+        this.sb = window.supabase.createClient(RK_SUPABASE_URL, RK_SUPABASE_ANON_KEY);
+      } catch (e) {
+        this.view = 'login';
+        this.authError = 'Pustaka Supabase gagal dimuat. Periksa koneksi kamu lalu muat ulang.';
+        return;
+      }
+      this.sb.auth.onAuthStateChange((_event, session) => {
+        if (session && session.user && this._enteredId !== session.user.id) this.enterApp(session.user);
+        if (!session && this.view === 'app') { this.user = null; this.view = 'login'; }
+      });
+      const { data } = await this.sb.auth.getSession().catch(() => ({ data: null }));
+      if (data && data.session && data.session.user) {
+        await this.enterApp(data.session.user);
+      } else {
+        this.view = 'login';
+      }
+    },
+
+    async login() {
+      this.authError = '';
+      this.busy = true;
+      try {
+        const { data, error } = await this.sb.auth.signInWithPassword({ email: this.email.trim(), password: this.password });
+        if (error) {
+          this.authError = 'Email atau kata sandi salah. Coba lagi — pakai akun DuitKita kamu.';
+          this.busy = false;
+          return;
+        }
+        if (data && data.user) await this.enterApp(data.user);
+        this.busy = false;
+      } catch (e) {
+        this.authError = 'Tidak bisa masuk sekarang. Periksa koneksi kamu lalu coba lagi.';
+        this.busy = false;
+      }
+    },
+
+    async logout() {
+      try { await this.sb.auth.signOut(); } catch (e) {}
+      if (this.rtChannel && this.rtChannel.unsubscribe) { try { await this.rtChannel.unsubscribe(); } catch (e) {} }
+      this.rtChannel = null;
+      this.user = null; this._enteredId = null;
+      this.householdId = ''; this.myName = '';
+      this.lists = []; this.archiveLists = []; this.items = []; this.staples = []; this.moments = [];
+      this.activeListId = null; this.tab = 'belanja'; this.shopView = 'list'; this.ingatView = 'attention';
+      this.email = ''; this.password = '';
+      this.view = 'login';
+    },
+
+    async enterApp(user) {
+      if (this._enteredId === user.id && this.view === 'app') return;
+      this._enteredId = user.id;
+      this.user = user;
+      this.myName = RK_NAME_BY_EMAIL[user.email] || (user.email || '').split('@')[0];
+      this.view = 'loading';
+      const { data, error } = await this.sb.from('profiles')
+        .select('household_id, member_id, kind').eq('id', user.id).maybeSingle();
+      if (error || !data || !data.household_id) {
+        this.view = 'denied';
+        return;
+      }
+      this.householdId = data.household_id;
+      this.view = 'app';
+      await this.loadAll();
+      if (this.activeListId) this.subscribeRealtime();
+    },
+
+    async retryAfterSchema() {
+      if (!this.user) { this.view = 'login'; return; }
+      this.view = 'loading';
+      this._enteredId = null;
+      await this.enterApp(this.user);
+    },
+
+    /* ================= pemuatan data ================= */
+    async loadAll() {
+      const hid = this.householdId;
+      try {
+        const [l, s, m, c] = await Promise.all([
+          this.sb.from('rk_shopping_lists').select('*').eq('household_id', hid).order('created_at'),
+          this.sb.from('rk_staples').select('*').eq('household_id', hid).order('created_at'),
+          this.sb.from('rk_moments').select('*').eq('household_id', hid).order('event_date'),
+          this.sb.from('rk_shop_items').select('list_id,is_done').eq('household_id', hid),
+        ]);
+        if (l.error) throw l.error;
+        if (s.error) throw s.error;
+        if (m.error) throw m.error;
+        if (c.error) throw c.error;
+        this.lists = (l.data || []).filter((x) => x.status === 'active');
+        this.archiveLists = (l.data || []).filter((x) => x.status === 'done');
+        this.staples = s.data || [];
+        this.moments = m.data || [];
+        this.itemCounts = {};
+        (c.data || []).forEach((row) => {
+          const e = this.itemCounts[row.list_id] || (this.itemCounts[row.list_id] = { total: 0, done: 0 });
+          e.total += 1;
+          if (row.is_done) e.done += 1;
+        });
+        if (!this.activeListId || !this.lists.find((x) => x.id === this.activeListId)) {
+          const prim = this.lists.find((x) => x.is_primary) || this.lists[0];
+          this.activeListId = prim ? prim.id : null;
+        }
+        if (this.activeListId) await this.loadItems(this.activeListId);
+        this.offline = false;
+        this.saveCache();
+      } catch (e) {
+        const msg = (e && e.message) || '';
+        if ((e && e.code === '42P01') || /does not exist/i.test(msg)) {
+          this.view = 'schema';
+          this.schemaDetail = msg;
+          return;
+        }
+        const cache = this.loadCache();
+        if (cache) {
+          this.lists = cache.lists || [];
+          this.archiveLists = cache.archiveLists || [];
+          this.staples = cache.staples || [];
+          this.moments = cache.moments || [];
+          this.items = cache.items || [];
+          this.activeListId = cache.activeListId || (this.lists[0] ? this.lists[0].id : null);
+          this.offline = true;
+          this.showToast('Kamu sedang offline — menampilkan data terakhir.');
+        } else {
+          this.showToast('Gagal memuat data. Periksa koneksi kamu.');
+        }
+      }
+    },
+
+    async loadItems(listId) {
+      try {
+        const { data, error } = await this.sb.from('rk_shop_items').select('*').eq('list_id', listId).order('created_at');
+        if (error) throw error;
+        this.items = data || [];
+        this.refreshCounts();
+      } catch (e) {
+        this.showToast('Gagal memuat isi daftar.');
+      }
+    },
+
+    refreshCounts() {
+      if (!this.activeListId) return;
+      this.itemCounts[this.activeListId] = {
+        total: this.items.length,
+        done: this.items.filter((x) => x.is_done).length,
+      };
+    },
+
+    saveCache() {
+      try {
+        localStorage.setItem(RK_CACHE_KEY, JSON.stringify({
+          lists: this.lists, archiveLists: this.archiveLists, items: this.items,
+          staples: this.staples, moments: this.moments, activeListId: this.activeListId,
+          savedAt: new Date().toISOString(),
+        }));
+      } catch (e) {}
+    },
+
+    loadCache() {
+      try {
+        const raw = localStorage.getItem(RK_CACHE_KEY);
+        return raw ? JSON.parse(raw) : null;
+      } catch (e) { return null; }
+    },
+
+    subscribeRealtime() {
+      if (!this.activeListId || !this.sb) return;
+      if (this.rtChannel && this.rtChannel.unsubscribe) { try { this.rtChannel.unsubscribe(); } catch (e) {} }
+      const listId = this.activeListId;
+      const ch = this.sb.channel('rk-shop-' + listId);
+      ch.on('postgres_changes', { event: '*', schema: 'public', table: 'rk_shop_items', filter: 'list_id=eq.' + listId },
+        () => { if (this.activeListId === listId) this.loadItems(listId); });
+      ch.on('postgres_changes', { event: '*', schema: 'public', table: 'rk_shopping_lists' },
+        () => { this.loadAll(); });
+      this.rtChannel = ch;
+      ch.subscribe((status) => { this.rtStatus = status === 'SUBSCRIBED' ? 'ok' : (status || 'idle'); });
+    },
+
+    /* ================= navigasi & util ================= */
+    switchTab(t) {
+      this.tab = t;
+      if (t === 'ingat') this.ingatView = 'attention';
+      if (t === 'belanja') this.shopView = 'list';
+    },
+
+    showToast(msg) {
+      this.toast = msg;
+      if (this._toastTimer) clearTimeout(this._toastTimer);
+      this._toastTimer = setTimeout(() => { this.toast = ''; }, 3500);
+    },
+
+    get activeList() {
+      return this.lists.find((l) => l.id === this.activeListId) || null;
+    },
+
+    undoneCount(listId) {
+      const c = this.itemCounts[listId];
+      return c ? (c.total - c.done) : 0;
+    },
+
+    doneCount() {
+      return this.items.filter((x) => x.is_done).length;
+    },
+
+    itemsBySection(sec, done) {
+      return this.items.filter((it) => it.is_done === done && (sec === null || it.section === sec));
+    },
+
+    fmtQty(it) {
+      const q = Number(it.qty !== undefined ? it.qty : it.qty_default);
+      const qs = Number.isInteger(q) ? String(q) : String(q);
+      const unit = it.unit || 'bebas';
+      return unit === 'bebas' ? qs : qs + ' ' + unit;
+    },
+
+    fmtDate(iso) {
+      if (!iso) return '';
+      const d = new Date(iso);
+      if (isNaN(d.getTime())) return String(iso);
+      return d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+    },
+
+    fmtDateObj(d) {
+      return d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+    },
+
+    shortMoney(n) {
+      n = Math.round(Number(n) || 0);
+      if (n >= 1000 && n % 1000 === 0) return (n / 1000) + 'rb';
+      return n.toLocaleString('id-ID');
+    },
+
+    /* ================= belanja: daftar ================= */
+    async selectList(id) {
+      if (this.activeListId === id) return;
+      this.activeListId = id;
+      await this.loadItems(id);
+      this.subscribeRealtime();
+    },
+
+    async createList() {
+      const name = this.newListName.trim();
+      if (!name) return;
+      const row = {
+        household_id: this.householdId, name, status: 'active',
+        is_primary: this.lists.length === 0,
+        created_by: this.user.id, created_by_name: this.myName,
+      };
+      const { data, error } = await this.sb.from('rk_shopping_lists').insert(row).select().single();
+      if (error) { this.showToast('Gagal membuat daftar.'); return; }
+      this.lists.push(data);
+      this.newListName = '';
+      this.showNewList = false;
+      await this.selectList(data.id);
+      this.showToast('Daftar "' + name + '" dibuat.');
+    },
+
+    async setPrimary(list) {
+      const hid = this.householdId;
+      const { error } = await this.sb.from('rk_shopping_lists')
+        .update({ is_primary: false }).eq('household_id', hid).eq('status', 'active');
+      if (error) { this.showToast('Gagal mengubah daftar utama.'); return; }
+      const r2 = await this.sb.from('rk_shopping_lists').update({ is_primary: true }).eq('id', list.id);
+      if (r2.error) { this.showToast('Gagal mengubah daftar utama.'); return; }
+      this.lists.forEach((l) => { l.is_primary = (l.id === list.id); });
+      this.showToast('"' + list.name + '" jadi daftar utama.');
+    },
+
+    /* ================= belanja: item ================= */
+    onAddNameInput() {
+      const st = this.staples.find((s) => rkNormName(s.name) === rkNormName(this.addName));
+      if (st) {
+        this.addSection = st.section;
+        this.addUnit = st.unit;
+        this.addQty = Number(st.qty_default) || 1;
+        this.addGuess = 'Bagian ditebak: ' + st.section + ' (dari langganan).';
+      } else {
+        this.addGuess = '';
+      }
+    },
+
+    async addItem() {
+      const name = this.addName.trim();
+      if (!name || !this.activeListId) return;
+      const row = {
+        household_id: this.householdId, list_id: this.activeListId, name,
+        qty: Number(this.addQty) || 1, unit: this.addUnit || 'bebas',
+        section: this.addSection || 'Lainnya', note: (this.addNote || '').trim(),
+        source: 'manual', created_by: this.user.id, created_by_name: this.myName,
+      };
+      const { data, error } = await this.sb.from('rk_shop_items').insert(row).select().single();
+      if (error) { this.showToast('Gagal menambah bahan.'); return; }
+      this.items.push(data);
+      this.refreshCounts();
+      this.saveCache();
+      this.addName = ''; this.addNote = ''; this.addGuess = ''; this.addQty = 1; this.addUnit = 'bebas';
+    },
+
+    async toggleItem(it) {
+      const next = !it.is_done;
+      const prev = { is_done: it.is_done, done_by: it.done_by, done_by_name: it.done_by_name, done_at: it.done_at };
+      it.is_done = next;
+      it.done_by = next ? this.user.id : null;
+      it.done_by_name = next ? this.myName : '';
+      it.done_at = next ? new Date().toISOString() : null;
+      it.failed = false;
+      const { error } = await this.sb.from('rk_shop_items').update({
+        is_done: it.is_done, done_by: it.done_by, done_by_name: it.done_by_name, done_at: it.done_at,
+      }).eq('id', it.id);
+      if (error) {
+        it.is_done = prev.is_done; it.done_by = prev.done_by; it.done_by_name = prev.done_by_name; it.done_at = prev.done_at;
+        it.failed = true;
+        this.showToast('Centang gagal terkirim — coba lagi.');
+        return;
+      }
+      this.refreshCounts();
+      this.saveCache();
+    },
+
+    async removeItem(it) {
+      const { error } = await this.sb.from('rk_shop_items').delete().eq('id', it.id);
+      if (error) { this.showToast('Gagal menghapus bahan.'); return; }
+      this.items = this.items.filter((x) => x.id !== it.id);
+      this.refreshCounts();
+      this.saveCache();
+    },
+
+    isStaple(name) {
+      const n = rkNormName(name);
+      return this.staples.some((s) => rkNormName(s.name) === n);
+    },
+
+    /* ================= belanja: langganan ================= */
+    async addStaple() {
+      const name = this.stapleName.trim();
+      if (!name) return;
+      const row = {
+        household_id: this.householdId, name,
+        qty_default: Number(this.stapleQty) || 1, unit: this.stapleUnit || 'bebas',
+        section: this.stapleSection || 'Lainnya',
+        created_by: this.user.id, created_by_name: this.myName,
+      };
+      const { data, error } = await this.sb.from('rk_staples').insert(row).select().single();
+      if (error) { this.showToast('Gagal menambah langganan.'); return; }
+      this.staples.push(data);
+      this.stapleName = ''; this.stapleQty = 1; this.stapleUnit = 'bebas';
+      this.saveCache();
+      this.showToast('"' + name + '" masuk langganan.');
+    },
+
+    async addStapleFromItem(it) {
+      if (this.isStaple(it.name)) return;
+      const row = {
+        household_id: this.householdId, name: it.name,
+        qty_default: Number(it.qty) || 1, unit: it.unit || 'bebas', section: it.section || 'Lainnya',
+        created_by: this.user.id, created_by_name: this.myName,
+      };
+      const { data, error } = await this.sb.from('rk_staples').insert(row).select().single();
+      if (error) { this.showToast('Gagal menambah langganan.'); return; }
+      this.staples.push(data);
+      this.saveCache();
+      this.showToast('"' + it.name + '" masuk langganan.');
+    },
+
+    async deleteStaple(st) {
+      const { error } = await this.sb.from('rk_staples').delete().eq('id', st.id);
+      if (error) { this.showToast('Gagal menghapus langganan.'); return; }
+      this.staples = this.staples.filter((x) => x.id !== st.id);
+      this.saveCache();
+    },
+
+    async fillFromStaples() {
+      if (!this.activeListId || this.staples.length === 0) return;
+      const have = new Set(this.items.map((x) => rkNormName(x.name)));
+      const fresh = this.staples.filter((s) => !have.has(rkNormName(s.name)));
+      if (fresh.length === 0) { this.showToast('Semua langganan sudah ada di daftar.'); return; }
+      const rows = fresh.map((s) => ({
+        household_id: this.householdId, list_id: this.activeListId, name: s.name,
+        qty: Number(s.qty_default) || 1, unit: s.unit || 'bebas', section: s.section || 'Lainnya',
+        note: '', source: 'staple', created_by: this.user.id, created_by_name: this.myName,
+      }));
+      const { data, error } = await this.sb.from('rk_shop_items').insert(rows).select();
+      if (error) { this.showToast('Gagal mengisi dari langganan.'); return; }
+      (data || []).forEach((r) => this.items.push(r));
+      this.refreshCounts();
+      this.saveCache();
+      this.showToast(fresh.length + ' bahan masuk ke daftar.');
+    },
+
+    /* ================= belanja: selesai & arsip ================= */
+    openFinish() {
+      this.finishOpen = true;
+      this.finishTotal = '';
+      this.finishDone = false;
+      this.finishText = '';
+      this.copied = false;
+    },
+
+    async finishShopping() {
+      const list = this.activeList;
+      if (!list) return;
+      const total = Math.round(Number(this.finishTotal) || 0);
+      const { error } = await this.sb.from('rk_shopping_lists')
+        .update({ status: 'done', done_at: new Date().toISOString() }).eq('id', list.id);
+      if (error) { this.showToast('Gagal mengarsipkan daftar.'); return; }
+      list.status = 'done';
+      list.done_at = new Date().toISOString();
+      this.archiveLists.unshift(list);
+      this.lists = this.lists.filter((x) => x.id !== list.id);
+      this.finishText = total > 0 ? ('belanja ' + list.name + ' ' + this.shortMoney(total)) : '';
+      this.finishDone = true;
+      const next = this.lists.find((x) => x.is_primary) || this.lists[0];
+      this.activeListId = next ? next.id : null;
+      this.items = [];
+      if (this.activeListId) { await this.loadItems(this.activeListId); this.subscribeRealtime(); }
+      this.saveCache();
+    },
+
+    async copyFinishText() {
+      const text = this.finishText || '';
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(text);
+        } else {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          document.body.removeChild(ta);
+        }
+      } catch (e) {}
+      this.copied = true;
+    },
+
+    async toggleArchive(id) {
+      if (this.expandedArchive === id) { this.expandedArchive = null; return; }
+      this.expandedArchive = id;
+      if (!this.archiveItems[id]) {
+        const { data, error } = await this.sb.from('rk_shop_items').select('*').eq('list_id', id).order('created_at');
+        if (!error) this.archiveItems[id] = data || [];
+      }
+    },
+
+    async reuseList(al) {
+      const { data: items, error } = await this.sb.from('rk_shop_items').select('*').eq('list_id', al.id).order('created_at');
+      if (error) { this.showToast('Gagal membaca arsip.'); return; }
+      const { data: nl, error: e2 } = await this.sb.from('rk_shopping_lists').insert({
+        household_id: this.householdId, name: al.name, status: 'active',
+        is_primary: this.lists.length === 0,
+        created_by: this.user.id, created_by_name: this.myName,
+      }).select().single();
+      if (e2) { this.showToast('Gagal membuat daftar baru.'); return; }
+      const rows = (items || []).map((it) => ({
+        household_id: this.householdId, list_id: nl.id, name: it.name,
+        qty: Number(it.qty) || 1, unit: it.unit || 'bebas', section: it.section || 'Lainnya',
+        note: it.note || '', source: 'manual',
+        created_by: this.user.id, created_by_name: this.myName,
+      }));
+      if (rows.length > 0) {
+        const r3 = await this.sb.from('rk_shop_items').insert(rows).select();
+        if (r3.error) { this.showToast('Daftar dibuat, tapi isi gagal disalin.'); }
+      }
+      this.lists.push(nl);
+      this.shopView = 'list';
+      await this.selectList(nl.id);
+      this.showToast('Daftar "' + al.name + '" dipakai lagi.');
+    },
+
+    /* ================= ingat ================= */
+    toLocalDate(s) {
+      const parts = String(s || '').split('-').map(Number);
+      return new Date(parts[0], (parts[1] || 1) - 1, parts[2] || 1);
+    },
+
+    todayStart() {
+      const n = new Date();
+      return new Date(n.getFullYear(), n.getMonth(), n.getDate());
+    },
+
+    nextOccurrence(m) {
+      const base = this.toLocalDate(m.event_date);
+      if (!m.yearly) return base;
+      const t = this.todayStart();
+      let occ = new Date(t.getFullYear(), base.getMonth(), base.getDate());
+      if (occ < t) occ = new Date(t.getFullYear() + 1, base.getMonth(), base.getDate());
+      return occ;
+    },
+
+    daysUntil(date) {
+      return Math.round((date.getTime() - this.todayStart().getTime()) / 86400000);
+    },
+
+    countdownText(m) {
+      const d = this.daysUntil(this.nextOccurrence(m));
+      if (d < 0) return 'Terlewat ' + (-d) + ' hari';
+      if (d === 0) return 'Hari ini';
+      if (d === 1) return 'Besok';
+      return 'dalam ' + d + ' hari';
+    },
+
+    fmtMomentLine(m) {
+      const occ = this.nextOccurrence(m);
+      let s = this.fmtDateObj(occ);
+      if (m.yearly) s += ' • tiap tahun';
+      if (m.person) s += ' • ' + m.person;
+      return s;
+    },
+
+    attentionGroups() {
+      const overdue = [], week = [], month = [];
+      this.moments.forEach((m) => {
+        const d = this.daysUntil(this.nextOccurrence(m));
+        if (d < 0) overdue.push(m);
+        else if (d <= 7) week.push(m);
+        else if (d <= 30) month.push(m);
+      });
+      const byDate = (a, b) => this.nextOccurrence(a) - this.nextOccurrence(b);
+      overdue.sort(byDate); week.sort(byDate); month.sort(byDate);
+      return [
+        { key: 'overdue', label: 'Sudah lewat', items: overdue },
+        { key: 'week', label: 'Minggu ini', items: week },
+        { key: 'month', label: 'Bulan ini', items: month },
+      ];
+    },
+
+    attentionCount() {
+      let n = 0;
+      this.moments.forEach((m) => {
+        const d = this.daysUntil(this.nextOccurrence(m));
+        if (d < 0 || d <= 7) n += 1;
+      });
+      return n;
+    },
+
+    momentsSorted() {
+      return [...this.moments].sort((a, b) => this.nextOccurrence(a) - this.nextOccurrence(b));
+    },
+
+    openMomentForm(m) {
+      if (m) {
+        this.editingMomentId = m.id;
+        this.mTitle = m.title; this.mDate = m.event_date; this.mYearly = !!m.yearly;
+        this.mKind = m.kind; this.mPerson = m.person || ''; this.mGift = m.gift_notes || '';
+      } else {
+        this.editingMomentId = null;
+        this.mTitle = ''; this.mDate = ''; this.mYearly = false;
+        this.mKind = 'event'; this.mPerson = ''; this.mGift = '';
+      }
+      this.ingatView = 'form';
+    },
+
+    openMomentDetail(m) {
+      this.selectedMoment = m;
+      this.ingatView = 'detail';
+    },
+
+    async saveMoment() {
+      const title = this.mTitle.trim();
+      if (!title || !this.mDate) return;
+      const row = {
+        household_id: this.householdId, title, kind: this.mKind,
+        event_date: this.mDate, yearly: !!this.mYearly,
+        person: (this.mPerson || '').trim() || null, gift_notes: (this.mGift || '').trim(),
+        created_by: this.user.id, created_by_name: this.myName,
+      };
+      if (this.editingMomentId) {
+        const { data, error } = await this.sb.from('rk_moments').update(row).eq('id', this.editingMomentId).select().single();
+        if (error) { this.showToast('Gagal menyimpan momen.'); return; }
+        const i = this.moments.findIndex((x) => x.id === this.editingMomentId);
+        if (i >= 0) this.moments[i] = data;
+        this.selectedMoment = data;
+        this.ingatView = 'detail';
+      } else {
+        const { data, error } = await this.sb.from('rk_moments').insert(row).select().single();
+        if (error) { this.showToast('Gagal menyimpan momen.'); return; }
+        this.moments.push(data);
+        this.ingatView = 'attention';
+      }
+      this.saveCache();
+      this.showToast('Momen tersimpan.');
+    },
+
+    async deleteMoment(m) {
+      const { error } = await this.sb.from('rk_moments').delete().eq('id', m.id);
+      if (error) { this.showToast('Gagal menghapus momen.'); return; }
+      this.moments = this.moments.filter((x) => x.id !== m.id);
+      this.saveCache();
+      this.showToast('Momen dihapus.');
+    },
+  };
+};
+</script>
+</body>
+</html>
