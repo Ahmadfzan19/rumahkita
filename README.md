@@ -31,6 +31,10 @@ Aplikasi operasional rumah tangga Ahmad & Ayu — pendamping DuitKita.
   + jumlah bahan ada harga) dan kartu "🏆 Paling sering dibeli" (top 5
   bahan: jumlah pembelian + total yang dihabiskan) — keduanya dari data
   riwayat yang sama, tanpa query baru.
+  R6.1 (penanda kode "R61"): hanya bulan terbaru tampil sebagai kartu
+  penuh; bulan-bulan lama masuk lipatan "📅 Bulan sebelumnya" (default
+  tertutup) supaya ringkasan tidak menumpuk ke bawah — bila hanya ada
+  satu bulan, lipatan tidak tampil sama sekali.
 - **Menu** 🍳 — *segera (Fase 3).*
 - **Stok** 📦 — *segera (Fase 2).*
 - **Dokumen** 🗂️ — *segera (Fase 4).*
