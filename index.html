@@ -716,6 +716,7 @@
                 </div>
                 <!-- F24: kontrol edit hanya tampil bila baris dibuka. -->
                 <div x-show="openPantryId === p.id" class="mt-2 rounded-xl bg-slate-50 border border-slate-200 p-2">
+                  <!-- F2: jumlah 0 = habis — tandai selesai (masuk riwayat "Sudah habis"), bukan baris 0 yang menggantung. -->
                   <div class="flex items-center gap-1.5">
                     <input type="number" :value="p.qty" @change="savePantryQty(p, $event.target.value)" min="0" step="0.1" aria-label="Jumlah stok"
                            class="w-20 rounded-lg border border-slate-300 px-2 py-1.5 text-xs text-center focus:outline-none focus:ring-2 focus:ring-teal-500">
