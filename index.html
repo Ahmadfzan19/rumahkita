@@ -543,6 +543,9 @@
                 </template>
                 <!-- R3: total catatan belanja dari harga-harga yang terisi -->
                 <p x-show="archivePricedCount(al.id) > 0" class="text-xs font-semibold text-teal-700 text-right mt-1 pt-2 border-t border-slate-100" x-text="'Total: ' + fmtMoney(archiveTotal(al.id)) + ' • ' + archivePricedCount(al.id) + ' dari ' + (archiveItems[al.id] || []).length + ' bahan ada harga'"></p>
+                <!-- F28: foto struk yang tersimpan saat scan diterapkan — satu foto per daftar (paling baru). -->
+                <button x-show="al.receipt_photo_path" @click="openReceiptPhoto(al)" data-f28="view-receipt"
+                        class="mt-2 w-full rounded-xl border border-slate-300 bg-white text-slate-700 text-xs font-semibold px-3 py-2.5 min-h-[44px]">📷 Lihat struk</button>
                 <!-- F22: masukkan SEMUA bahan yang sudah dibeli ke Stok sekaligus — satu tombol per daftar arsip (bukan global, bukan otomatis). Memakai logika gabung yang sama dengan ＋ Stok per item; bahan belum dibeli dilewati. Nonaktif bila tidak ada bahan yang dibeli, dengan penjelasan. -->
                 <button x-show="(archiveItems[al.id] || []).length > 0" @click="openBulkToStock(al)" :disabled="archiveBoughtCount(al.id) === 0" data-f22="bulk-to-stock" class="mt-2 w-full rounded-xl border border-amber-200 bg-amber-50 text-amber-800 text-xs font-semibold px-3 py-2.5 min-h-[44px] disabled:opacity-50">🥕 Masukkan semua ke Stok</button>
                 <p x-show="(archiveItems[al.id] || []).length > 0 && archiveBoughtCount(al.id) === 0" class="text-xs text-slate-400 mt-1">Belum ada bahan yang dibeli di daftar ini — tidak ada yang bisa dimasukkan ke Stok.</p>
@@ -806,6 +809,18 @@
               <label class="block text-xs font-semibold text-slate-600 mb-1" :for="'rk-pexp'">Kedaluwarsa (opsional)</label>
               <input type="date" x-model="pExpires" id="rk-pexp" aria-label="Tanggal kedaluwarsa" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-teal-500">
             </div>
+            <!-- F28: foto stok (opsional) — biar di pasar tidak salah ambil barang/brand. Foto dipilih di sini, diunggah saat ＋ ditekan. -->
+            <div class="mt-2 flex items-center gap-2">
+              <button @click="$refs.pantryPhotoFile.click()" class="shrink-0 rounded-full bg-white border border-slate-300 text-slate-700 text-xs font-semibold px-3 py-2 min-h-[36px]">📷 Foto (opsional)</button>
+              <template x-if="pPhotoBase64">
+                <div class="flex items-center gap-2 min-w-0">
+                  <img :src="'data:image/jpeg;base64,' + pPhotoBase64" class="w-10 h-10 rounded-lg object-cover shrink-0 border border-slate-200" alt="Foto bahan yang dipilih">
+                  <button @click="pPhotoBase64 = ''" class="text-xs font-semibold text-slate-500 px-2 py-2 min-h-[36px]">✕ Hapus foto</button>
+                </div>
+              </template>
+            </div>
+            <input type="file" accept="image/*" capture="environment" x-ref="pantryPhotoFile" class="hidden"
+                   @change="pickPantryPhoto($event.target.files[0]); $event.target.value = ''" aria-label="Foto bahan stok">
             <p class="text-xs text-slate-400 mt-2">Tanpa tanggal, bahan tidak diingatkan — tapi tetap tercatat.</p>
           </div>
 
@@ -818,6 +833,10 @@
                    (dipakai juga di Belanja/Arsip/Riwayat — jangan diubah). -->
               <div class="px-3 py-2" data-f2="pantry-row">
                 <div class="flex items-center gap-2">
+                  <!-- F28: thumbnail foto stok — ketuk untuk lihat ukuran penuh (bukan untuk buka area edit). -->
+                  <img x-show="p.photo_path && photoUrls[p.photo_path]" :src="photoUrls[p.photo_path]"
+                       @click.stop="openPhotoView(photoUrls[p.photo_path], p.name)"
+                       class="w-10 h-10 rounded-lg object-cover shrink-0 border border-slate-200 cursor-pointer" alt="">
                   <button @click="openPantryId = openPantryId === p.id ? null : p.id; openPantryDate = null"
                           class="min-w-0 flex-1 text-left flex items-center gap-2 py-1" :aria-expanded="openPantryId === p.id" :aria-label="'Ubah ' + p.name">
                     <span class="min-w-0 flex-1">
@@ -1161,7 +1180,7 @@
            (langsung dicentang + harga terisi). Bahan daftar yang tidak ketemu di struk hanya
            disebut di bawah — tetap belum dicentang. Mengikuti pola modal R1/R41/F22 (x-if). -->
       <template x-if="scanOpen">
-      <div class="fixed inset-0 z-40 flex items-end sm:items-center justify-center bg-black/40 p-3" @click.self="scanOpen = false" data-f23="scan-preview-modal">
+      <div class="fixed inset-0 z-40 flex items-end sm:items-center justify-center bg-black/40 p-3" @click.self="closeScanPreview()" data-f23="scan-preview-modal">
         <div class="bg-white rounded-2xl w-full max-w-md p-5 max-h-[85vh] overflow-y-auto">
           <h3 class="text-base font-bold">📷 Hasil scan struk</h3>
           <p class="text-sm text-slate-600 mt-1" x-show="scanMerchant || scanTotal" x-text="(scanMerchant ? 'Toko: ' + scanMerchant : 'Struk') + (scanTotal ? ' • Total struk ' + fmtMoney(scanTotal) : '')"></p>
@@ -1210,9 +1229,24 @@
           <p x-show="scanMissing.length > 0" class="text-xs text-slate-500 mt-3" x-text="'Tidak ketemu di struk (tetap belum dicentang): ' + scanMissing.map((m) => m.name).join(', ')"></p>
           <p class="text-xs text-slate-400 mt-2">Struk dikirim untuk dibaca AI (sama seperti Scan Struk di DuitKita). Pemakaian AI dibatasi 30 kali per 6 jam per akun, dipakai bersama fitur AI DuitKita.</p>
           <div class="flex gap-2 mt-4">
-            <button @click="scanOpen = false" class="flex-1 rounded-xl bg-slate-200 text-slate-700 font-semibold text-sm py-2.5 min-h-[44px]">Batal</button>
+            <button @click="closeScanPreview()" class="flex-1 rounded-xl bg-slate-200 text-slate-700 font-semibold text-sm py-2.5 min-h-[44px]">Batal</button>
             <button @click="confirmScanReceipt()" class="flex-1 rounded-xl bg-teal-600 text-white font-semibold text-sm py-2.5 min-h-[44px]" x-text="'Terapkan' + (scanApplyCount() > 0 ? ' (' + scanApplyCount() + ')' : '')">Terapkan</button>
           </div>
+        </div>
+      </div>
+      </template>
+
+      <!-- F28: penampil foto (foto stok + foto struk) — satu modal dipakai
+           bersama. URL berasal dari signed URL Storage (bukan URL publik);
+           modal hanya dibuka bila URL berhasil didapat. -->
+      <template x-if="photoViewOpen">
+      <div class="fixed inset-0 z-40 flex items-center justify-center bg-black/70 p-3" @click.self="photoViewOpen = false" data-f28="photo-viewer">
+        <div class="bg-white rounded-2xl w-full max-w-md p-4">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="text-sm font-bold truncate" x-text="photoViewLabel"></h3>
+            <button @click="photoViewOpen = false" class="shrink-0 text-slate-400 hover:text-slate-700 text-lg px-2 min-h-[44px] min-w-[44px]" aria-label="Tutup foto">✕</button>
+          </div>
+          <img :src="photoViewUrl" class="mt-3 w-full max-h-[70vh] object-contain rounded-xl bg-slate-100" alt="">
         </div>
       </div>
       </template>
@@ -1374,6 +1408,14 @@ window.rkApp = function () {
     chatMissing: false, // OB: tabel rk_messages belum ada (pra-migrasi 005)
     chatSending: false, // OB: sedang mengirim catatan
     rtChatChannel: null, // OB: channel Realtime khusus rk_messages
+    /* ---------- F28: foto barang & struk tersimpan ---------- */
+    photoBucket: 'rk-photos', // F28: bucket Storage PRIVAT untuk foto (migrasi 006) — tampil lewat signed URL, bukan URL publik
+    pPhotoBase64: '', // F28: foto stok yang dipilih di form Dapur (base64 JPEG hasil compressImage, belum diunggah)
+    photoUrls: {}, // F28: path Storage -> signed URL (1 jam), diisi lazy oleh resolvePhotoUrl
+    photoViewOpen: false, // F28: modal penampil foto (dipakai foto stok + foto struk)
+    photoViewUrl: '', // F28: URL foto yang ditampilkan di modal
+    photoViewLabel: '', // F28: label foto di modal (nama bahan / nama daftar)
+    scanImageBase64: '', // F28: gambar struk terkompres yang menunggu "Terapkan" (F23)
 
     /* ---------- ui belanja ---------- */
     shopView: 'list', // list | staples | archive
@@ -1446,6 +1488,7 @@ window.rkApp = function () {
       this.rtChatChannel = null;
       this.chatMessages = []; this.chatText = '';
       this.chatLoading = true; this.chatReady = false; this.chatMissing = false; this.chatSending = false; // OB
+      this.pPhotoBase64 = ''; this.photoUrls = {}; this.photoViewOpen = false; this.photoViewUrl = ''; this.photoViewLabel = ''; this.scanImageBase64 = ''; // F28
       this.user = null; this._enteredId = null;
       this.householdId = ''; this.myName = '';
       this.lists = []; this.archiveLists = []; this.items = []; this.staples = []; this.moments = [];
@@ -2027,6 +2070,9 @@ window.rkApp = function () {
       const listId = sec.listId;
       const { error } = await this.sb.from('rk_shopping_lists').delete().eq('id', listId);
       if (error) { this.showToast('Gagal menghapus riwayat.'); return; }
+      /* F28: hapus juga foto struknya (best-effort — jangan blokir hapus). */
+      const alDel = (this.archiveLists || []).find((x) => x.id === listId);
+      await this.removePhotoBestEffort(alDel && alDel.receipt_photo_path);
       this.archiveLists = this.archiveLists.filter((x) => x.id !== listId);
       delete this.archiveItems[listId];
       if (this.expandedArchive === listId) this.expandedArchive = null;
@@ -2139,6 +2185,7 @@ window.rkApp = function () {
         this.stockReady = true;
         this.stockMissing = false;
         this.saveCache();
+        this.resolvePantryPhotoUrls(); // F28: minta signed URL foto stok (fire-and-forget — jangan lambatkan muat stok)
       } catch (e) {
         /* Pra-migrasi 004: tabel belum ada — stok kosong + petunjuk.
            Gagal lain (mis. jaringan putus): pertahankan data lama
@@ -2298,8 +2345,39 @@ window.rkApp = function () {
       const { data, error } = await this.sb.from('rk_pantry_items').insert(row).select().single();
       if (error) { this.showToast('Gagal menambah stok.'); return; }
       this.pantry.push(data);
-      this.pName = ''; this.pQty = 1; this.pUnit = 'bebas'; this.pExpires = '';
+      /* F28: foto dipilih di form — diunggah SETELAH baris tersimpan
+         (id dipakai di path). Gagal upload TIDAK menggagalkan tambah
+         stok; pra-migrasi 006 (bucket/kolom belum ada) dilewati diam-diam. */
+      const pendingPhoto = this.pPhotoBase64;
+      this.pName = ''; this.pQty = 1; this.pUnit = 'bebas'; this.pExpires = ''; this.pPhotoBase64 = '';
       this.saveCache();
+      if (pendingPhoto) {
+        const up = await this.uploadPhoto(this.householdId + '/pantry/' + data.id + '.jpg', pendingPhoto);
+        if (up.ok) {
+          const { error: uerr } = await this.sb.from('rk_pantry_items').update({ photo_path: up.path }).eq('id', data.id);
+          if (!uerr) {
+            /* F28: JANGAN tulis ke `data` langsung — `data` adalah objek
+               mentah dari insert; baris di this.pantry yang reaktif
+               adalah hasil find di bawah. Menulis ke `data` langsung
+               melewati proxy Alpine: photo_path tersimpan di memori tapi
+               thumbnail tidak pernah ter-render ulang (ditemukan harness
+               F28: img tetap display:none + src kosong walau photoUrls
+               sudah terisi). */
+            const row = this.pantry.find((x) => x.id === data.id);
+            if (row) row.photo_path = up.path;
+            await this.resolvePhotoUrl(up.path);
+            this.saveCache();
+            this.showToast('"' + name + '" masuk stok.');
+            return;
+          }
+          /* F28: kolom photo_path belum ada (pra-migrasi 006) — foto
+             sudah di Storage tapi tidak tertaut; diam saja, stok tetap
+             tersimpan (file yatim kecil, tidak mengganggu). */
+        } else if (!up.missing) {
+          this.showToast('"' + name + '" masuk stok, tapi fotonya gagal diunggah.');
+          return;
+        }
+      }
       this.showToast('"' + name + '" masuk stok.');
     },
 
@@ -2347,6 +2425,8 @@ window.rkApp = function () {
       const { error } = await this.sb.from('rk_pantry_items').delete().eq('id', p.id);
       if (error) { this.showToast('Gagal menghapus stok.'); return; }
       this.pantry = this.pantry.filter((x) => x.id !== p.id);
+      /* F28: hapus juga foto stoknya (best-effort — jangan blokir hapus). */
+      await this.removePhotoBestEffort(p.photo_path);
       this.openPantryId = null; this.openPantryDate = null; // F24
       this.saveCache();
     },
@@ -2629,9 +2709,11 @@ window.rkApp = function () {
     async scanReceiptFile(file) {
       if (!this.activeList || this.scanBusy) return;
       if (!file) return;
+      this.scanImageBase64 = ''; // F28: gambar struk dari scan sebelumnya dibuang — hanya gambar scan ini yang boleh tersimpan
       this.scanBusy = true;
       try {
         const base64 = await this.compressImage(file, 768, 0.65);
+        this.scanImageBase64 = base64; // F28: simpan untuk diunggah saat "Terapkan" (confirmScanReceipt)
         if (!this.sb || !this.sb.functions || typeof this.sb.functions.invoke !== 'function') {
           this.showToast('Scan struk belum tersedia — coba lagi nanti.');
           return;
@@ -2657,11 +2739,12 @@ window.rkApp = function () {
        total saja tidak cukup untuk mencocokkan, jadi arahkan ke manual. */
     applyScanResponse(res) {
       const data = res && res.data;
-      if (res && res.error) { this.showToast('Gagal menghubungi AI — coba lagi.'); return; }
-      if (!data || !data.ok) { this.showToast((data && data.error) || 'Gagal membaca struk — coba lagi.'); return; }
+      if (res && res.error) { this.scanImageBase64 = ''; this.showToast('Gagal menghubungi AI — coba lagi.'); return; }
+      if (!data || !data.ok) { this.scanImageBase64 = ''; this.showToast((data && data.error) || 'Gagal membaca struk — coba lagi.'); return; }
       const parsed = data.parsed || {};
       const lines = Array.isArray(parsed.items) ? parsed.items.filter((x) => x && Number(x.amount) > 0) : [];
       if (lines.length === 0) {
+        this.scanImageBase64 = ''; // F28: tidak ada pratinjau -> gambar struk dibuang
         const total = Math.round(Number(parsed.amount) || 0);
         this.showToast(total > 0
           ? 'Struk terbaca (total ' + this.fmtMoney(total) + '), tapi tidak ada rincian per bahan — centang + isi harga manual ya.'
@@ -2739,7 +2822,7 @@ window.rkApp = function () {
        dilewati dan dihitung sebagai "dilewati" (tidak ada toast gagal
        yang menakutkan — pratinjau sudah memberi kesempatan mengoreksi). */
     async confirmScanReceipt() {
-      if (!this.activeList) { this.scanOpen = false; return; }
+      if (!this.activeList) { this.scanOpen = false; this.scanImageBase64 = ''; return; }
       const applied = new Set();
       let checked = 0, priced = 0, added = 0, skipped = 0;
       for (const row of this.scanRows) {
@@ -2792,11 +2875,153 @@ window.rkApp = function () {
       this.scanMerchant = ''; this.scanTotal = 0;
       this.refreshCounts(); this.saveCache();
       await this.loadLastPrices();
+      /* F28: simpan foto struk (bila ada gambar yang menunggu) — SETELAH
+         penerapan, supaya kegagalan foto tidak membatalkan centang/harga.
+         saved === 'missing' -> pra-migrasi 006: diam saja. */
+      let photoNote = '';
+      const receiptB64 = this.scanImageBase64;
+      this.scanImageBase64 = '';
+      if (receiptB64 && this.activeListId) {
+        const saved = await this.saveReceiptPhoto(this.activeListId, receiptB64);
+        if (saved === false) photoNote = ' (Foto struk tidak tersimpan.)';
+      }
       const parts = [];
       if (checked) parts.push(checked + ' dicentang');
       if (priced) parts.push(priced + ' harga terisi');
       if (added) parts.push(added + ' bahan baru');
-      this.showToast(parts.length ? 'Struk diterapkan: ' + parts.join(', ') + '.' : 'Tidak ada yang diterapkan dari struk.');
+      this.showToast((parts.length ? 'Struk diterapkan: ' + parts.join(', ') + '.' : 'Tidak ada yang diterapkan dari struk.') + photoNote);
+    },
+
+    /* ================= F28: foto barang & struk tersimpan ================= */
+    /* F28: bucket Storage privat 'rk-photos' (migrasi 006) — foto TIDAK
+       pernah jadi URL publik; tampil lewat signed URL 1 jam. Path memakai
+       household_id sebagai folder pertama supaya policy Storage bisa
+       membatasi per household: <household_id>/pantry/<id>.jpg dan
+       <household_id>/receipts/<list_id>.jpg. */
+
+    _base64ToBlob(b64) {
+      const bin = atob(b64);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return new Blob([bytes], { type: 'image/jpeg' });
+    },
+
+    /* F28: true bila error berarti foto belum disiapkan (pra-migrasi 006):
+       bucket belum ada (Storage 404 "Bucket not found"), kolom photo_path /
+       receipt_photo_path belum ada (42703), atau tabel belum ada (42P01 /
+       PGRST205). Kegagalan ini DILEWATI DIAM-DIAM oleh pemanggil — foto
+       hanya bonus; alur tambah stok / scan tetap jalan. */
+    _isMissingPhoto(error) {
+      if (!error) return false;
+      if (this._isMissingTable(error)) return true;
+      if (error.code === '42703') return true;
+      if (error.statusCode === 404) return true;
+      return typeof error.message === 'string' && /bucket not found|does not exist/i.test(error.message);
+    },
+
+    /* F28: unggah satu foto JPEG (base64 hasil compressImage) ke bucket.
+       Mengembalikan { ok:true, path } atau { ok:false, missing, error }.
+       missing=true -> pra-migrasi 006 (dilewati diam-diam oleh pemanggil);
+       missing=false -> kegagalan nyata (pemanggil memberi tahu dengan
+       toast). Tanpa klien storage (mis. jsdom lama) -> missing. */
+    async uploadPhoto(path, base64) {
+      if (!this.sb || !this.sb.storage || !base64) return { ok: false, missing: true };
+      try {
+        const blob = this._base64ToBlob(base64);
+        const { error } = await this.sb.storage.from(this.photoBucket).upload(path, blob, { contentType: 'image/jpeg', upsert: true });
+        if (error) return { ok: false, missing: this._isMissingPhoto(error), error };
+        return { ok: true, path };
+      } catch (e) {
+        return { ok: false, missing: false, error: e };
+      }
+    },
+
+    /* F28: hapus foto dari Storage — best-effort, JANGAN PERNAH memblokir
+       aksi utama (hapus stok/daftar). Semua kegagalan ditelan diam-diam. */
+    async removePhotoBestEffort(path) {
+      if (!path || !this.sb || !this.sb.storage) return;
+      try { await this.sb.storage.from(this.photoBucket).remove([path]); } catch (e) {}
+    },
+
+    /* F28: signed URL (1 jam) untuk satu path Storage — di-cache di
+       photoUrls supaya tidak minta ulang tiap render. null bila gagal
+       (bucket/kolom belum ada, jaringan putus) — pemanggil menampilkan
+       baris tanpa foto. */
+    async resolvePhotoUrl(path) {
+      if (!path) return null;
+      if (this.photoUrls[path]) return this.photoUrls[path];
+      if (!this.sb || !this.sb.storage) return null;
+      try {
+        const { data, error } = await this.sb.storage.from(this.photoBucket).createSignedUrl(path, 3600);
+        if (error || !data || !data.signedUrl) return null;
+        this.photoUrls[path] = data.signedUrl;
+        return data.signedUrl;
+      } catch (e) { return null; }
+    },
+
+    /* F28: minta signed URL untuk semua foto stok yang ada (dipanggil
+       setelah loadStock + setelah foto stok baru tersimpan). */
+    resolvePantryPhotoUrls() {
+      (this.pantry || []).forEach((p) => { if (p.photo_path) this.resolvePhotoUrl(p.photo_path); });
+    },
+
+    /* F28: pilih foto stok di form Dapur — kompres dulu (pola F23:
+       JPEG 768px/0.65; tolak bukan-gambar / >10MB dengan pesan ramah).
+       Foto HANYA disimpan di state sampai ＋ ditekan (belum diunggah). */
+    async pickPantryPhoto(file) {
+      if (!file) return;
+      try {
+        this.pPhotoBase64 = await this.compressImage(file, 768, 0.65);
+      } catch (e) {
+        this.showToast((e && e.message) || 'Foto tidak bisa dibaca.');
+      }
+    },
+
+    /* F28: buka penampil foto (dipakai foto stok + foto struk). */
+    openPhotoView(url, label) {
+      if (!url) return;
+      this.photoViewUrl = url;
+      this.photoViewLabel = label || 'Foto';
+      this.photoViewOpen = true;
+    },
+
+    /* F28: buka foto struk arsip — minta signed URL dulu bila belum ada
+       (biasanya sudah di-resolve saat arsip dibuka, tapi bisa belum
+       selesai saat tombol diketuk). Gagal -> toast ramah, modal tidak
+       dibuka. */
+    async openReceiptPhoto(al) {
+      if (!al || !al.receipt_photo_path) return;
+      const url = await this.resolvePhotoUrl(al.receipt_photo_path);
+      if (!url) { this.showToast('Foto struk tidak bisa dibuka — coba lagi nanti.'); return; }
+      this.openPhotoView(url, 'Struk "' + (al.name || 'belanja') + '"');
+    },
+
+    /* F28: tutup pratinjau scan (Batal / ketuk latar) — gambar struk yang
+       menunggu ikut dibuang, supaya tidak tersimpan diam-diam di scan
+       berikutnya. */
+    closeScanPreview() {
+      this.scanOpen = false;
+      this.scanImageBase64 = '';
+    },
+
+    /* F28: simpan foto struk (gambar terkompres dari scan) ke Storage +
+       tautkan ke daftar. Dipanggil di akhir confirmScanReceipt SETELAH
+       harga/centang diterapkan — kegagalannya TIDAK membatalkan penerapan.
+       Mengembalikan true bila tersimpan, 'missing' bila pra-migrasi 006
+       (diam), false bila gagal nyata (pemanggil menambahkan catatan ke
+       toast). */
+    async saveReceiptPhoto(listId, base64) {
+      if (!listId || !base64) return false;
+      const path = this.householdId + '/receipts/' + listId + '.jpg';
+      const up = await this.uploadPhoto(path, base64);
+      if (!up.ok) return up.missing ? 'missing' : false;
+      const { error } = await this.sb.from('rk_shopping_lists').update({ receipt_photo_path: path }).eq('id', listId);
+      if (error) return this._isMissingPhoto(error) ? 'missing' : false;
+      const l = (this.lists || []).find((x) => x.id === listId) || (this.archiveLists || []).find((x) => x.id === listId);
+      if (l) l.receipt_photo_path = path;
+      await this.resolvePhotoUrl(path);
+      this.saveCache();
+      return true;
     },
 
     /* ---- F2: umpan otomatis Ingat dari Stok ---- */
@@ -3081,6 +3306,8 @@ window.rkApp = function () {
       const wasActive = list.id === this.activeListId;
       const { error } = await this.sb.from('rk_shopping_lists').delete().eq('id', list.id);
       if (error) { this.showToast('Gagal menghapus daftar.'); return; }
+      /* F28: hapus juga foto struknya (best-effort — jangan blokir hapus). */
+      await this.removePhotoBestEffort(list.receipt_photo_path);
       this.lists = this.lists.filter((x) => x.id !== list.id);
       delete this.itemCounts[list.id];
       if (wasActive) {
@@ -3308,6 +3535,11 @@ window.rkApp = function () {
         const { data, error } = await this.sb.from('rk_shop_items').select('*').eq('list_id', id).order('created_at');
         if (!error) this.archiveItems[id] = data || [];
       }
+      /* F28: minta signed URL foto struk (bila ada) supaya tombol "Lihat
+         struk" siap — gagal diam-diam; tombol tetap ada dan mencoba lagi
+         saat diketuk (openReceiptPhoto). */
+      const al = (this.archiveLists || []).find((x) => x.id === id);
+      if (al && al.receipt_photo_path) this.resolvePhotoUrl(al.receipt_photo_path);
     },
 
     async reuseList(al) {

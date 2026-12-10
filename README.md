@@ -154,7 +154,14 @@ RLS + GRANT ke `authenticated` + penambahan ke publikasi Realtime.
 Terapkan 005 SEBELUM uji live F2.7 (aplikasi tahan bila tabel belum ada
 — umpan tetap menampilkan peristiwa turunan, composer dinonaktifkan
 dengan petunjuk — tapi catatan tidak bisa terkirim sampai 005
-diterapkan).
+diterapkan). **F2.8:** jalankan juga `sql/006_foto_barang_struk.sql`
+(uji rollback dulu) — menambah kolom `photo_path` (nullable) di
+`rk_pantry_items` + `receipt_photo_path` (nullable) di
+`rk_shopping_lists`, membuat bucket Storage PRIVAT `rk-photos` +
+empat policy di `storage.objects` (SELECT/INSERT/UPDATE/DELETE, hanya
+`authenticated`, hanya path yang folder pertamanya = household user).
+Terapkan 006 SEBELUM uji live F2.8 (aplikasi tahan bila kolom/bucket
+belum ada — tambah stok + scan tetap jalan tanpa foto).
 
 ## Pengembangan
 
