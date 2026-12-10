@@ -115,8 +115,21 @@
     <!-- ============ TAB: BELANJA ============ -->
     <section x-show="tab === 'belanja'" class="mt-3">
       <div x-show="shopView === 'list'">
-        <!-- Pemilih daftar -->
-        <div class="flex gap-2 overflow-x-auto rk-scroll pb-1 -mx-1 px-1">
+        <!-- R41: baris atas tenang — "+ Daftar baru" satu-satunya aksi utama
+             (full-width, seperti "Selesai belanja"); Arsip + Riwayat harga
+             jadi dua tombol kecil tenang di bawahnya. Keduanya TETAP
+             terlihat dan bisa diketuk dari empty state saat 0 daftar aktif
+             (jangan regresi R3.1/RH). Pemilih daftar (chip per daftar aktif)
+             di barisnya sendiri di bawah. -->
+        <button @click="showNewList = !showNewList" data-r41="new-list"
+                class="w-full rounded-2xl bg-teal-600 text-white text-sm font-semibold py-3 min-h-[48px] shadow-sm">+ Daftar baru</button>
+        <div class="mt-2 flex gap-2">
+          <button @click="shopView = 'archive'" data-r41="archive"
+                  class="flex-1 rounded-full bg-white border border-amber-200 text-amber-800 text-xs font-semibold py-2 min-h-[36px]">🗄 Arsip</button>
+          <button @click="openHistory()" data-r41="history"
+                  class="flex-1 rounded-full bg-white border border-amber-200 text-amber-800 text-xs font-semibold py-2 min-h-[36px]">📈 Riwayat harga</button>
+        </div>
+        <div x-show="lists.length > 0" class="mt-2 flex gap-2 overflow-x-auto rk-scroll pb-1 -mx-1 px-1">
           <template x-for="l in lists" :key="l.id">
             <button @click="selectList(l.id)"
                     class="shrink-0 rounded-full px-3 py-2 text-xs font-semibold border min-h-[36px]"
@@ -125,14 +138,6 @@
               <span class="opacity-80" x-text="' • ' + undoneCount(l.id)"></span>
             </button>
           </template>
-          <button @click="showNewList = !showNewList"
-                  class="shrink-0 rounded-full px-3 py-2 text-xs font-semibold border border-dashed border-teal-600 text-teal-700 bg-teal-50 min-h-[36px]">+ Daftar baru</button>
-          <!-- R4: Arsip selalu kelihatan — di baris pemilih daftar (di atas kartu), bukan di dalam kartu daftar aktif; baris ini tetap tampil walau tidak ada daftar aktif sama sekali -->
-          <button @click="shopView = 'archive'"
-                  class="shrink-0 rounded-full px-3 py-2 text-xs font-semibold border border-amber-200 bg-white text-amber-800 min-h-[36px]">🗄 Arsip</button>
-          <!-- RH: Riwayat harga — di baris pemilih daftar yang sama (selalu kelihatan), seperti Arsip -->
-          <button @click="openHistory()"
-                  class="shrink-0 rounded-full px-3 py-2 text-xs font-semibold border border-amber-200 bg-white text-amber-800 min-h-[36px]">📈 Riwayat harga</button>
         </div>
         <div x-show="showNewList" class="mt-2 bg-white rounded-2xl border border-slate-200 shadow-sm p-3 flex gap-2">
           <input type="text" x-model="newListName" placeholder="Nama daftar, mis. Pasar — Sabtu" maxlength="60"
@@ -353,32 +358,40 @@
         </div>
         <p class="text-xs text-slate-500 mt-1">Harga bahan dari belanja sebelumnya — biar tahu naik atau turun.</p>
         <p x-show="!historyLoaded" data-rh="loading-history" class="text-sm text-slate-500 text-center py-6 bg-white rounded-2xl border border-slate-200 shadow-sm mt-3">Memuat riwayat harga…</p>
-        <div x-show="historyLoaded && priceHistory.length === 0" data-rh="empty-history" class="mt-3 bg-white rounded-2xl border border-slate-200 shadow-sm p-5 text-center">
+        <div x-show="historyLoaded && historyByList.length === 0" data-rh="empty-history" class="mt-3 bg-white rounded-2xl border border-slate-200 shadow-sm p-5 text-center">
           <div class="text-4xl mb-2" aria-hidden="true">📈</div>
           <p class="text-sm font-semibold">Belum ada harga tercatat</p>
           <p class="text-xs text-slate-500 mt-1">Centang bahan dan isi harganya saat belanja — riwayatnya muncul di sini.</p>
         </div>
-        <div x-show="historyLoaded && priceHistory.length > 0" data-rh="history-list" class="mt-3 space-y-2">
-          <template x-for="g in priceHistory" :key="g.key">
-            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-3">
-              <div class="flex items-baseline gap-2">
+        <!-- R41: riwayat dikelompokkan PER DAFTAR — satu section per daftar
+             (nama + tanggal + total), di dalamnya bahan + harga + selisih vs
+             pembelian sebelumnya. Section daftar selesai bisa dihapus (modal
+             konfirmasi); daftar aktif tidak (label "Belanja berjalan"). -->
+        <div x-show="historyLoaded && historyByList.length > 0" data-rh="history-list" data-r41="history-list" class="mt-3 space-y-2">
+          <template x-for="sec in historyByList" :key="sec.listId">
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-3" data-r41="history-section">
+              <div class="flex items-center gap-2">
                 <div class="min-w-0 flex-1">
-                  <div class="text-sm font-medium truncate" x-text="g.display"></div>
-                  <div class="text-xs text-slate-500" x-text="g.latest.dateLabel + (g.latest.listName ? ' • ' + g.latest.listName : '')"></div>
+                  <div class="text-sm font-medium truncate" x-text="sec.listName"></div>
+                  <div class="text-xs text-slate-500" x-text="sec.dateLabel + ' • ' + sec.itemCount + ' bahan'"></div>
                 </div>
-                <div class="shrink-0 text-base font-bold text-teal-700" x-text="fmtMoney(g.latest.price)"></div>
+                <div class="shrink-0 text-base font-bold text-teal-700" x-text="fmtMoney(sec.total)"></div>
+                <span x-show="sec.status === 'active'" data-r41="active-label" class="shrink-0 text-xs font-semibold text-amber-800 bg-amber-100 rounded-full px-2.5 py-1">Belanja berjalan</span>
+                <button x-show="sec.status === 'done'" @click="openDeleteHistory(sec)" data-r41="delete-section"
+                        class="shrink-0 rounded-full bg-white border border-rose-300 text-rose-700 text-xs font-semibold px-3 py-2 min-h-[36px]">🗑 Hapus</button>
               </div>
-              <p x-show="g.deltaKind" class="text-xs font-semibold mt-1"
-                 :class="g.deltaKind === 'up' ? 'text-rose-600' : g.deltaKind === 'down' ? 'text-teal-700' : 'text-slate-500'"
-                 x-text="g.deltaText"></p>
               <div class="mt-2 border-t border-slate-100 pt-2">
-                <template x-for="(e, idx) in g.entries.slice(0, 5)" :key="idx">
-                  <div class="text-sm py-1 flex justify-between gap-2">
-                    <span class="text-xs text-slate-500" x-text="e.dateLabel + (e.listName ? ' • ' + e.listName : '')"></span>
-                    <span class="text-xs font-medium shrink-0" x-text="fmtMoney(e.price)"></span>
+                <template x-for="it in sec.items" :key="it.key">
+                  <div class="py-1">
+                    <div class="text-sm flex justify-between gap-2">
+                      <span class="truncate" x-text="it.display"></span>
+                      <span class="text-xs font-medium shrink-0" x-text="fmtQty(it) + ' • ' + fmtMoney(it.price)"></span>
+                    </div>
+                    <p x-show="it.deltaKind" class="text-xs font-semibold mt-0.5"
+                       :class="it.deltaKind === 'up' ? 'text-rose-600' : it.deltaKind === 'down' ? 'text-teal-700' : 'text-slate-500'"
+                       x-text="it.deltaText"></p>
                   </div>
                 </template>
-                <p x-show="g.entries.length > 5" class="text-xs text-slate-400 mt-1" x-text="'…dan ' + (g.entries.length - 5) + ' entri lama'"></p>
               </div>
             </div>
           </template>
@@ -426,6 +439,24 @@
           <div class="flex gap-2 mt-4">
             <button @click="deleteListOpen = false" class="flex-1 rounded-xl bg-slate-200 text-slate-700 font-semibold text-sm py-2.5 min-h-[44px]">Batal</button>
             <button @click="confirmDeleteList()" class="flex-1 rounded-xl bg-rose-600 text-white font-semibold text-sm py-2.5 min-h-[44px]">Hapus daftar</button>
+          </div>
+        </div>
+      </div>
+      </template>
+
+      <!-- R41: Modal hapus satu section riwayat (daftar arsip) — mengikuti pola
+           modal hapus R1 (dibungkus x-if supaya tidak ada dereferensi null
+           saat tersembunyi). Menghapus section = menghapus daftar arsip itu
+           beserta isinya (FK cascade), jadi hilang juga dari Arsip. -->
+      <template x-if="deleteHistoryOpen && deleteHistoryTarget">
+      <div class="fixed inset-0 z-40 flex items-end sm:items-center justify-center bg-black/40 p-3" @click.self="deleteHistoryOpen = false" data-r41="delete-history-modal">
+        <div class="bg-white rounded-2xl w-full max-w-md p-5">
+          <h3 class="text-base font-bold">Hapus riwayat</h3>
+          <p class="text-sm text-slate-600 mt-2" x-text="'Hapus riwayat &quot;' + deleteHistoryTarget.listName + '&quot; beserta ' + deleteHistoryCount + ' bahan?'"></p>
+          <p class="text-xs text-slate-500 mt-1">Daftar ini juga hilang dari Arsip. Tindakan ini tidak bisa dibatalkan.</p>
+          <div class="flex gap-2 mt-4">
+            <button @click="deleteHistoryOpen = false" class="flex-1 rounded-xl bg-slate-200 text-slate-700 font-semibold text-sm py-2.5 min-h-[44px]">Batal</button>
+            <button @click="confirmDeleteHistory()" class="flex-1 rounded-xl bg-rose-600 text-white font-semibold text-sm py-2.5 min-h-[44px]">Hapus riwayat</button>
           </div>
         </div>
       </div>
@@ -658,6 +689,10 @@ window.rkApp = function () {
     lastPrices: {}, // R3: nama ternormalisasi -> harga terakhir (rupiah), dimuat sekali saat load
     priceHistory: [], // RH: riwayat harga per bahan, dikelompokkan per nama ternormalisasi (terbaru dulu)
     historyLoaded: false, // RH: query riwayat sudah selesai (sukses/gagal) — sebelum itu tampilkan "Memuat…"
+    historyByList: [], // R41: riwayat harga dikelompokkan PER DAFTAR (satu section per daftar, terbaru dulu)
+    deleteHistoryOpen: false, // R41: modal hapus satu section riwayat (daftar arsip)
+    deleteHistoryTarget: null, // R41: section yang akan dihapus { listId, listName, itemCount }
+    deleteHistoryCount: 0, // R41: jumlah bahan di section yang akan dihapus
     listsLoading: true, // RH: daftar masih dimuat — empty state "Belum ada daftar" hanya bila ini false DAN lists kosong
     itemsLoading: true, // RH: isi daftar aktif masih dimuat — hitungan/empty state isi hanya bila ini false
     offline: false,
@@ -733,6 +768,7 @@ window.rkApp = function () {
       this.householdId = ''; this.myName = '';
       this.lists = []; this.archiveLists = []; this.items = []; this.staples = []; this.moments = [];
       this.priceHistory = []; this.historyLoaded = false; this.listsLoading = true; this.itemsLoading = true;
+      this.historyByList = []; this.deleteHistoryOpen = false; this.deleteHistoryTarget = null; this.deleteHistoryCount = 0;
       this.activeListId = null; this.tab = 'belanja'; this.shopView = 'list'; this.ingatView = 'attention';
       this.email = ''; this.password = '';
       this.view = 'login';
@@ -1030,12 +1066,16 @@ window.rkApp = function () {
        sudah dibeli + ada harganya; kelompokkan per nama ternormalisasi di
        JS (SEMUA entri, bukan hanya terbaru — beda dengan loadLastPrices).
        Gagal -> riwayat kosong, aplikasi tetap jalan (pola yang sama dengan
-       loadLastPrices). Batas 200 baris cukup untuk aplikasi rumah tangga. */
+       loadLastPrices). Batas 200 baris cukup untuk aplikasi rumah tangga.
+       R41: dari entri yang sama dibangun juga historyByList — riwayat
+       dikelompokkan PER DAFTAR (satu section per daftar). priceHistory
+       per-bahan tetap dihitung (sumber delta lintas daftar) tapi tidak
+       lagi dirender. */
     async loadPriceHistory() {
       this.historyLoaded = false;
       try {
         const { data, error } = await this.sb.from('rk_shop_items')
-          .select('name,price,done_at,list_id').eq('household_id', this.householdId)
+          .select('name,price,done_at,list_id,qty,unit').eq('household_id', this.householdId)
           .eq('is_done', true).not('price', 'is', null).order('done_at', { ascending: false }).limit(200);
         if (error) throw error;
         const listById = {};
@@ -1050,7 +1090,7 @@ window.rkApp = function () {
           g.entries.push({
             name: (r.name || '').trim(), price: Number(r.price),
             done_at: dateIso, dateLabel: this.fmtDate(dateIso) || '—',
-            listName: lst.name || '',
+            listName: lst.name || '', listId: r.list_id,
           });
         });
         const out = Object.values(groups).map((g) => {
@@ -1068,10 +1108,91 @@ window.rkApp = function () {
         });
         out.sort((a, b) => String(b.latest.done_at || '').localeCompare(String(a.latest.done_at || '')));
         this.priceHistory = out;
+        /* R41: section per daftar. Tiap section: nama + tanggal pembelian
+           terbaru + total harga + bahan (nama, jumlah, harga) + selisih
+           tiap bahan vs pembelian sebelumnya (dihitung dari entri global
+           per nama — entri terbaru yang tanggalnya LEBIH TUA dari entri
+           di section ini). Satu bahan hanya sekali per section (entri
+           terbaru menang bila namanya muncul dua kali di daftar yang sama). */
+        const sectionsById = {};
+        (data || []).forEach((r) => {
+          const k = rkNormName(r.name);
+          if (!k || r.price == null) return;
+          const lst = listById[r.list_id] || {};
+          const sec = sectionsById[r.list_id] || (sectionsById[r.list_id] = {
+            listId: r.list_id, listName: lst.name || 'Daftar', status: lst.status || 'unknown',
+            dateIso: '', itemsByKey: {},
+          });
+          const dateIso = r.done_at || lst.done_at || lst.created_at || '';
+          const cur = sec.itemsByKey[k];
+          if (!cur || String(dateIso) > String(cur.done_at || '')) {
+            sec.itemsByKey[k] = {
+              key: k, display: (r.name || '').trim(), qty: r.qty, unit: r.unit || 'bebas',
+              price: Number(r.price), done_at: dateIso,
+            };
+          }
+          if (String(dateIso) > String(sec.dateIso || '')) sec.dateIso = dateIso;
+        });
+        const sections = Object.values(sectionsById).map((sec) => {
+          const items = Object.values(sec.itemsByKey).map((it) => {
+            const g = groups[it.key];
+            let deltaKind = null, deltaText = '';
+            if (g) {
+              const older = g.entries.filter((e) => String(e.done_at || '') < String(it.done_at || ''));
+              const prev = older[0]; // entri sudah urut terbaru dulu
+              if (prev) {
+                const d = it.price - prev.price;
+                if (d > 0) { deltaKind = 'up'; deltaText = '▲ Naik ' + this.fmtMoney(d) + ' dari sebelumnya'; }
+                else if (d < 0) { deltaKind = 'down'; deltaText = '▼ Turun ' + this.fmtMoney(-d) + ' dari sebelumnya'; }
+                else { deltaKind = 'same'; deltaText = '— Sama seperti sebelumnya'; }
+              }
+            }
+            return { ...it, deltaKind, deltaText };
+          });
+          items.sort((a, b) => String(b.done_at || '').localeCompare(String(a.done_at || '')));
+          const total = items.reduce((s, it) => s + (Number(it.price) || 0), 0);
+          return {
+            listId: sec.listId, listName: sec.listName, status: sec.status,
+            dateIso: sec.dateIso, dateLabel: this.fmtDate(sec.dateIso) || '—',
+            total, itemCount: items.length, items,
+          };
+        });
+        sections.sort((a, b) => String(b.dateIso || '').localeCompare(String(a.dateIso || '')));
+        this.historyByList = sections;
       } catch (e) {
         this.priceHistory = [];
+        this.historyByList = [];
       }
       this.historyLoaded = true;
+    },
+
+    /* R41: hapus satu section riwayat = hapus daftar arsip itu beserta
+       isinya (FK cascade di rk_shop_items). Riwayat dan Arsip membaca
+       data yang sama, jadi section hilang dari keduanya. Daftar aktif
+       TIDAK bisa dihapus dari sini — tombol hapus hanya tampil untuk
+       section status done, dan penjaga di sini menolak yang lain. */
+    openDeleteHistory(sec) {
+      if (!sec || sec.status !== 'done') return;
+      this.deleteHistoryTarget = sec;
+      this.deleteHistoryCount = sec.itemCount || (sec.items || []).length;
+      this.deleteHistoryOpen = true;
+    },
+
+    async confirmDeleteHistory() {
+      const sec = this.deleteHistoryTarget;
+      if (!sec) { this.deleteHistoryOpen = false; return; }
+      this.deleteHistoryOpen = false;
+      this.deleteHistoryTarget = null;
+      const listId = sec.listId;
+      const { error } = await this.sb.from('rk_shopping_lists').delete().eq('id', listId);
+      if (error) { this.showToast('Gagal menghapus riwayat.'); return; }
+      this.archiveLists = this.archiveLists.filter((x) => x.id !== listId);
+      delete this.archiveItems[listId];
+      if (this.expandedArchive === listId) this.expandedArchive = null;
+      await this.loadLastPrices();
+      await this.loadPriceHistory();
+      this.saveCache();
+      this.showToast('Daftar "' + sec.listName + '" dihapus.');
     },
 
     /* RH: buka tampilan riwayat harga — muat ulang supaya selalu segar
