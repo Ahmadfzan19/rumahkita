@@ -123,9 +123,11 @@
            sudah lewat / ≤7 hari (sama seperti banner + lencana Ingat).
            Maks 5 baris (yang paling dekat dulu), sisanya di Ingat.
            Bila kosong: "Semua aman 🎉" (bukan angka 0). -->
+      <!-- F26: daftar perhatian diberi aksen tenang (garis kiri amber)
+           supaya seksi terpenting kelihatan penting; isi/logika sama. -->
       <div data-br="attention">
         <h2 class="text-base font-bold">Perlu perhatian</h2>
-        <div x-show="berandaAttention().length > 0" class="mt-2 bg-white rounded-2xl border border-slate-200 shadow-sm divide-y divide-slate-100 overflow-hidden">
+        <div x-show="berandaAttention().length > 0" class="mt-2 bg-white rounded-2xl border border-slate-200 border-l-4 border-l-amber-400 shadow-sm divide-y divide-slate-100 overflow-hidden">
           <template x-for="it in berandaAttention().slice(0, 5)" :key="it.id">
             <button @click="goAttentionItem(it)" class="w-full text-left flex items-center gap-3 px-3 py-3 min-h-[56px]">
               <span class="text-2xl shrink-0" aria-hidden="true" x-text="attIcon(it)"></span>
@@ -140,9 +142,14 @@
         <button x-show="berandaAttention().length > 5" @click="switchTab('ingat')"
                 class="mt-2 w-full rounded-full bg-white border border-slate-300 text-xs font-semibold py-2 min-h-[36px]"
                 x-text="'Lihat semua di Ingat (' + berandaAttention().length + ')'"></button>
-        <div x-show="berandaAttention().length === 0" class="mt-2 bg-white rounded-2xl border border-slate-200 shadow-sm p-5 text-center">
-          <p class="text-sm font-semibold">Semua aman 🎉</p>
-          <p class="text-xs text-slate-500 mt-1">Tidak ada yang perlu perhatian minggu ini.</p>
+        <!-- F26: empty state ringkas — satu blok padat (ikon + judul +
+             satu baris subteks), bukan kartu besar kosong (dulu p-5). -->
+        <div x-show="berandaAttention().length === 0" class="mt-2 bg-white rounded-2xl border border-slate-200 shadow-sm px-3 py-2.5 flex items-center gap-2.5">
+          <span class="text-xl shrink-0" aria-hidden="true">🎉</span>
+          <span class="min-w-0">
+            <span class="block text-sm font-semibold">Semua aman</span>
+            <span class="block text-xs text-slate-500">Tidak ada yang perlu perhatian minggu ini.</span>
+          </span>
         </div>
       </div>
 
@@ -159,10 +166,14 @@
           <p x-show="!itemsLoading" class="text-xs text-slate-500 mt-0.5" x-text="doneCount() + ' dari ' + items.length + ' terbeli' + (activeList && activeList.is_primary ? ' • Daftar utama' : '')"></p>
           <p x-show="itemsLoading" class="text-xs text-slate-500 mt-0.5">Memuat isi daftar…</p>
           <p x-show="pricedCount() > 0" class="text-xs font-semibold text-teal-700 mt-0.5" x-text="'Total sementara ' + fmtMoney(listTotal()) + ' (' + pricedCount() + ' dari ' + doneCount() + ' bahan ada harga)'"></p>
-          <div class="flex gap-2 mt-3">
-            <button @click="switchTab('belanja')" class="flex-1 rounded-xl bg-teal-600 text-white font-semibold text-sm py-2.5 min-h-[44px]">Lanjutkan ›</button>
+          <!-- F26: tombol bertumpuk — "Lanjutkan" satu-satunya aksi utama
+               full-width (pelajaran R4.1: satu aksi utama + aksi tenang
+               di bawahnya lebih tenang daripada dua tombol berdampingan
+               yang sempit); Scan tetap sama fungsinya. -->
+          <div class="mt-3 space-y-2">
+            <button @click="switchTab('belanja')" class="w-full rounded-xl bg-teal-600 text-white font-semibold text-sm py-2.5 min-h-[44px]">Lanjutkan ›</button>
             <button @click="$refs.scanFile.click()" :disabled="scanBusy" data-br="scan"
-                    class="flex-1 rounded-xl bg-white border border-slate-300 text-slate-700 disabled:opacity-50 font-semibold text-sm py-2.5 min-h-[44px]"
+                    class="w-full rounded-xl bg-white border border-slate-300 text-slate-700 disabled:opacity-50 font-semibold text-sm py-2.5 min-h-[44px]"
                     x-text="scanBusy ? '⏳ Membaca struk…' : '📷 Scan struk'"></button>
           </div>
         </div>
@@ -180,7 +191,10 @@
         <button @click="stockSegment = 'dapur'; switchTab('stok')" class="mt-2 w-full text-left bg-white rounded-2xl border border-slate-200 shadow-sm px-4 py-3 flex items-center gap-2 min-h-[56px]">
           <span class="text-2xl shrink-0" aria-hidden="true">🥕</span>
           <span class="min-w-0 flex-1">
-            <span class="block text-sm font-medium truncate" x-show="!stockLoading" x-text="stockGlanceText()"></span>
+            <!-- F26: tanpa truncate — hitungan panjang ("12 bahan di dapur
+                 • 3 menipis • 2 segera kedaluwarsa") membungkus ke baris
+                 2, bukan kepotong. -->
+            <span class="block text-sm font-medium" x-show="!stockLoading" x-text="stockGlanceText()"></span>
             <span class="block text-sm text-slate-500" x-show="stockLoading">Memuat stok…</span>
             <span class="block text-xs text-slate-500">Ketuk untuk buka Stok</span>
           </span>
@@ -197,7 +211,13 @@
         <button @click="switchTab('belanja'); openHistory()" class="mt-2 w-full text-left bg-white rounded-2xl border border-slate-200 shadow-sm px-4 py-3 flex items-center gap-2 min-h-[56px]">
           <span class="text-2xl shrink-0" aria-hidden="true">📈</span>
           <span class="min-w-0 flex-1">
-            <span class="block text-sm font-medium truncate" x-show="historyLoaded && currentMonthSummary()" x-text="currentMonthText()"></span>
+            <!-- F26: "Bulan ini" dua baris (dulu satu baris "Desember 2026
+                 • Rp 394.000 • 8 daftar • 12 bahan ada harga" kepotong jadi
+                 "12 ba…" di HP Ahmad). Baris 1: bulan + total; baris 2:
+                 hitungan. Tanpa truncate — baris membungkus alami bila
+                 total sangat panjang. -->
+            <span class="block text-sm font-semibold" x-show="historyLoaded && currentMonthSummary()" x-text="currentMonthLine1()"></span>
+            <span class="block text-xs text-slate-500" x-show="historyLoaded && currentMonthSummary()" x-text="currentMonthLine2()"></span>
             <span class="block text-sm text-slate-500" x-show="historyLoaded && !currentMonthSummary()">Belum ada belanja ber-harga bulan ini</span>
             <span class="block text-sm text-slate-500" x-show="!historyLoaded">Memuat riwayat…</span>
             <span class="block text-xs text-slate-500">Ketuk untuk buka Riwayat harga</span>
@@ -208,15 +228,26 @@
 
       <!-- BR: Aksi cepat — satu baris tenang. Scan butuh daftar aktif
            (nonaktif bila tidak ada); "Tambah stok" ke form Stok Dapur
-           (form TIDAK diduplikasi ke Beranda). -->
+           (form TIDAK diduplikasi ke Beranda).
+           F26: grid 3 kolom ikon-di-atas-label (muat di 360px — dulu 3
+           tombol teks sebaris mepet); label tetap sama persis, tidak
+           disingkat. -->
       <div data-br="quick">
         <h2 class="text-base font-bold">Aksi cepat</h2>
         <div class="mt-2 grid grid-cols-3 gap-2">
-          <button @click="goNewList()" class="rounded-2xl bg-teal-600 text-white text-xs font-semibold py-3 min-h-[48px] px-2">+ Daftar baru</button>
+          <button @click="goNewList()" class="rounded-2xl bg-teal-600 text-white px-1 py-2.5 min-h-[64px] flex flex-col items-center justify-center gap-1">
+            <span class="text-xl leading-none" aria-hidden="true">🛒</span>
+            <span class="text-xs font-semibold text-center leading-tight">+ Daftar baru</span>
+          </button>
           <button @click="$refs.scanFile.click()" :disabled="!activeList || scanBusy" data-br="scan-quick"
-                  class="rounded-2xl bg-white border border-slate-300 text-slate-700 disabled:opacity-50 text-xs font-semibold py-3 min-h-[48px] px-2"
-                  x-text="scanBusy ? '⏳ Membaca…' : '📷 Scan struk'"></button>
-          <button @click="stockSegment = 'dapur'; switchTab('stok')" class="rounded-2xl bg-white border border-slate-300 text-slate-700 text-xs font-semibold py-3 min-h-[48px] px-2">🥕 Tambah stok</button>
+                  class="rounded-2xl bg-white border border-slate-300 text-slate-700 disabled:opacity-50 px-1 py-2.5 min-h-[64px] flex flex-col items-center justify-center gap-1">
+            <span class="text-xl leading-none" aria-hidden="true">🧾</span>
+            <span class="text-xs font-semibold text-center leading-tight" x-text="scanBusy ? '⏳ Membaca…' : '📷 Scan struk'"></span>
+          </button>
+          <button @click="stockSegment = 'dapur'; switchTab('stok')" class="rounded-2xl bg-white border border-slate-300 text-slate-700 px-1 py-2.5 min-h-[64px] flex flex-col items-center justify-center gap-1">
+            <span class="text-xl leading-none" aria-hidden="true">📦</span>
+            <span class="text-xs font-semibold text-center leading-tight">🥕 Tambah stok</span>
+          </button>
         </div>
         <p x-show="!activeList" class="text-xs text-slate-400 mt-2">Scan struk butuh daftar belanja aktif — buat dulu di atas.</p>
       </div>
@@ -1981,12 +2012,20 @@ window.rkApp = function () {
       return (this.monthlySummary || []).find((m) => m.key === k) || null;
     },
 
-    /* BR: teks "Bulan ini" — label + total + hitungan, format yang sama
-       dengan kartu ringkasan R6. */
-    currentMonthText() {
+    /* F26: teks "Bulan ini" dipisah dua baris supaya tidak kepotong di
+       lebar HP (dulu satu baris "Desember 2026 • Rp 394.000 • 8 daftar
+       • 12 bahan ada harga" terpotong jadi "12 ba…" di screenshot
+       Ahmad). Baris 1: bulan + total; baris 2: hitungan. Tanpa
+       truncate di template — baris membungkus alami bila total sangat
+       panjang. currentMonthText() yang lama dihapus (hanya dipakai
+       template + tes BR-MONTH, keduanya diperbarui). */
+    currentMonthLine1() {
       const m = this.currentMonthSummary();
-      if (!m) return '';
-      return m.label + ' • ' + this.fmtMoney(m.total) + ' • ' + m.listCount + ' daftar • ' + m.itemCount + ' bahan ada harga';
+      return m ? m.label + ' • ' + this.fmtMoney(m.total) : '';
+    },
+    currentMonthLine2() {
+      const m = this.currentMonthSummary();
+      return m ? m.listCount + ' daftar • ' + m.itemCount + ' bahan ada harga' : '';
     },
 
     /* ================= F2: stok ================= */

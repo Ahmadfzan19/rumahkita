@@ -89,6 +89,12 @@ Aplikasi operasional rumah tangga Ahmad & Ayu — pendamping DuitKita.
   ringkasan R6), "Aksi cepat" (+ Daftar baru, Scan struk, Tambah stok).
   Tab Ingat tetap ada (detail pengingat). Modal scan struk pindah ke
   level aplikasi supaya scan dari Beranda menampilkan pratinjau.
+  F2.6 (penanda kode "F26"): rapikan UI Beranda — "Bulan ini" dua
+  baris (bulan + total, lalu hitungan) tanpa potongan di lebar HP;
+  empty state "Perlu perhatian" ringkas; daftar perhatian berisi
+  bergaris kiri amber; kartu belanja "Lanjutkan" full-width di atas,
+  Scan tenang di bawahnya; "Aksi cepat" grid 3 kolom ikon-di-atas-
+  label; "Stok sekilas" tanpa potongan. Perilaku tidak berubah.
 - **Menu** 🍳 — *segera (Fase 3).*
 - **Dokumen** 🗂️ — *segera (Fase 4).*
 - **Ingat** 🔔 — momen keluarga + pengingat; umpan otomatis dari Stok
