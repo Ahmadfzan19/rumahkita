@@ -60,6 +60,15 @@ Aplikasi operasional rumah tangga Ahmad & Ayu — pendamping DuitKita.
   digabung ke stok yang ada, mana yang baru; bahan belum dibeli
   dilewati; tombol nonaktif bila tidak ada bahan yang dibeli). Ketuk
   kedua = tambah lagi, seperti "＋ Stok" per item.
+  F2.3 (penanda kode "F23"): tombol "📷 Scan struk" di daftar belanja
+  aktif — foto struk, fungsi `ai-scan-receipt` DuitKita yang sudah ada
+  (proyek Supabase yang sama, tanpa kunci API di kode klien) membacanya,
+  lalu pratinjau mencocokkan tiap baris struk ke bahan daftar
+  (konservatif: semua kata nama bahan harus muncul di nama struk).
+  "Terapkan" mencentang + mengisi harga lewat jalur yang sudah ada
+  (`toggleItem`/`savePrice`); baris yang tidak cocok bisa dicocokkan
+  manual atau ditambah sebagai bahan baru. Batas AI: 30 kali per 6 jam
+  per akun, dipakai bersama fitur AI DuitKita.
 - **Menu** 🍳 — *segera (Fase 3).*
 - **Dokumen** 🗂️ — *segera (Fase 4).*
 - **Ingat** 🔔 — momen keluarga + pengingat; umpan otomatis dari Stok

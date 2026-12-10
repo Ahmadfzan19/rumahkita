@@ -274,6 +274,12 @@
                     class="mt-3 w-full rounded-2xl bg-teal-600 disabled:opacity-50 text-white text-sm font-semibold py-3 min-h-[48px] shadow-sm">✅ Selesai belanja</button>
             <!-- R4: tombol Arsip pindah ke baris pemilih daftar di atas (selalu kelihatan); di sini tinggal Langganan -->
             <button @click="shopView = 'staples'" class="mt-2 w-full rounded-full bg-white border border-amber-200 text-amber-800 text-xs font-semibold py-2 min-h-[40px]">🔖 Langganan</button>
+            <!-- F23: scan struk — foto struk, AI baca + cocokkan ke daftar aktif (pratinjau dulu, baru terapkan). Tombol tenang seperti Langganan, di bawah aksi utama "Selesai belanja". -->
+            <button @click="$refs.scanFile.click()" :disabled="scanBusy" data-f23="scan-receipt"
+                    class="mt-2 w-full rounded-full bg-white border border-slate-300 text-slate-700 disabled:opacity-50 text-xs font-semibold py-2 min-h-[40px]"
+                    x-text="scanBusy ? '⏳ Membaca struk…' : '📷 Scan struk'"></button>
+            <input type="file" accept="image/*" capture="environment" x-ref="scanFile" class="hidden"
+                   @change="scanReceiptFile($event.target.files[0]); $event.target.value = ''" aria-label="Foto struk belanja">
             <p x-show="rtStatus === 'error'" class="text-xs text-rose-600 mt-2">⚠ Koneksi realtime putus — daftar terakhir tetap terbaca. Perubahan akan dikirim ulang saat koneksi kembali.</p>
             <p x-show="offline" class="text-xs text-amber-700 mt-2">⚠ Kamu sedang offline — menampilkan data terakhir yang tersimpan di HP ini.</p>
           </div>
@@ -567,6 +573,67 @@
           <div class="flex gap-2 mt-4">
             <button @click="bulkStockOpen = false" class="flex-1 rounded-xl bg-slate-200 text-slate-700 font-semibold text-sm py-2.5 min-h-[44px]">Batal</button>
             <button @click="confirmBulkToStock()" class="flex-1 rounded-xl bg-teal-600 text-white font-semibold text-sm py-2.5 min-h-[44px]" x-text="'Masukkan ' + bulkStockPreview.length + ' bahan'">Masukkan ke Stok</button>
+          </div>
+        </div>
+      </div>
+      </template>
+      <!-- F23: Modal pratinjau hasil scan struk — TIDAK mengubah apa pun sebelum "Terapkan".
+           Baris cocok: centang untuk menerapkan (bisa dibatalkan per baris), harga bisa diubah.
+           Baris tidak cocok: pilih manual bahan daftarnya, atau centang "Tambah sebagai bahan baru"
+           (langsung dicentang + harga terisi). Bahan daftar yang tidak ketemu di struk hanya
+           disebut di bawah — tetap belum dicentang. Mengikuti pola modal R1/R41/F22 (x-if). -->
+      <template x-if="scanOpen">
+      <div class="fixed inset-0 z-40 flex items-end sm:items-center justify-center bg-black/40 p-3" @click.self="scanOpen = false" data-f23="scan-preview-modal">
+        <div class="bg-white rounded-2xl w-full max-w-md p-5 max-h-[85vh] overflow-y-auto">
+          <h3 class="text-base font-bold">📷 Hasil scan struk</h3>
+          <p class="text-sm text-slate-600 mt-1" x-show="scanMerchant || scanTotal" x-text="(scanMerchant ? 'Toko: ' + scanMerchant : 'Struk') + (scanTotal ? ' • Total struk ' + fmtMoney(scanTotal) : '')"></p>
+          <div x-show="scanRows.length > 0" class="mt-3">
+            <p class="text-xs font-semibold text-teal-700 mb-1">Cocok dengan daftar kamu</p>
+            <div class="divide-y divide-slate-100 border border-slate-100 rounded-xl px-3">
+              <template x-for="row in scanRows" :key="row.key">
+                <div class="py-2">
+                  <label class="flex items-start gap-2 text-sm">
+                    <input type="checkbox" x-model="row.apply" class="mt-1 w-5 h-5 accent-teal-600 shrink-0">
+                    <span class="min-w-0 flex-1">
+                      <span class="font-medium" x-text="row.listName"></span>
+                      <span class="text-slate-500" x-text="' ← ' + row.receiptName"></span>
+                      <span x-show="row.alreadyDone" class="block text-xs text-slate-500" x-text="'Sudah dicentang — harga akan diperbarui' + (row.oldPrice != null ? ' (' + fmtMoney(row.oldPrice) + ' → ' + fmtMoney(row.price) + ')' : '')"></span>
+                    </span>
+                  </label>
+                  <div class="flex items-center gap-1.5 mt-1 pl-7">
+                    <label class="text-xs text-slate-500 shrink-0">Harga</label>
+                    <input type="text" inputmode="numeric" autocomplete="off"
+                           :value="row.price == null ? '' : Number(row.price).toLocaleString('id-ID')"
+                           @change="row.price = parsePrice($event.target.value)"
+                           class="w-28 rounded-lg border border-slate-300 px-2 py-1 text-xs focus:outline-none focus:ring-2 focus:ring-teal-500">
+                  </div>
+                </div>
+              </template>
+            </div>
+          </div>
+          <div x-show="scanUnmatched.length > 0" class="mt-3">
+            <p class="text-xs font-semibold text-amber-700 mb-1">Tidak ada di daftar</p>
+            <div class="divide-y divide-slate-100 border border-slate-100 rounded-xl px-3">
+              <template x-for="u in scanUnmatched" :key="u.key">
+                <div class="py-2 text-sm">
+                  <div class="truncate"><span x-text="u.receiptName"></span><span class="text-slate-500" x-text="' • ' + fmtMoney(u.price)"></span></div>
+                  <select x-model="u.manualTarget" class="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-teal-500" aria-label="Cocokkan ke bahan">
+                    <option value="">— tidak dicocokkan —</option>
+                    <template x-for="mi in scanMissing" :key="mi.id"><option :value="mi.id" x-text="mi.name"></option></template>
+                  </select>
+                  <label class="flex items-center gap-2 mt-1 text-xs text-slate-600">
+                    <input type="checkbox" x-model="u.addNew" :disabled="!!u.manualTarget" class="w-4 h-4 accent-teal-600">
+                    <span>＋ Tambah sebagai bahan baru (langsung dicentang + harga terisi)</span>
+                  </label>
+                </div>
+              </template>
+            </div>
+          </div>
+          <p x-show="scanMissing.length > 0" class="text-xs text-slate-500 mt-3" x-text="'Tidak ketemu di struk (tetap belum dicentang): ' + scanMissing.map((m) => m.name).join(', ')"></p>
+          <p class="text-xs text-slate-400 mt-2">Struk dikirim untuk dibaca AI (sama seperti Scan Struk di DuitKita). Pemakaian AI dibatasi 30 kali per 6 jam per akun, dipakai bersama fitur AI DuitKita.</p>
+          <div class="flex gap-2 mt-4">
+            <button @click="scanOpen = false" class="flex-1 rounded-xl bg-slate-200 text-slate-700 font-semibold text-sm py-2.5 min-h-[44px]">Batal</button>
+            <button @click="confirmScanReceipt()" class="flex-1 rounded-xl bg-teal-600 text-white font-semibold text-sm py-2.5 min-h-[44px]" x-text="'Terapkan' + (scanApplyCount() > 0 ? ' (' + scanApplyCount() + ')' : '')">Terapkan</button>
           </div>
         </div>
       </div>
@@ -1043,6 +1110,12 @@ window.rkApp = function () {
     bulkStockOpen: false, // F22: modal konfirmasi "Masukkan semua ke Stok" (satu daftar arsip)
     bulkStockTarget: null, // F22: { listId, listName } yang akan dimasukkan ke stok
     bulkStockPreview: [], // F22: [{ name, qty, unit, merged, existingQty }] — pratinjau modal
+    scanBusy: false, // F23: sedang memanggil ai-scan-receipt (tombol nonaktif + teks "Membaca struk…")
+    scanOpen: false, // F23: modal pratinjau hasil scan struk (buka hanya setelah AI mengembalikan rincian per bahan)
+    scanRows: [], // F23: [{ key, itemId, listName, receiptName, price, oldPrice, alreadyDone, apply }] — baris struk yang cocok ke daftar aktif
+    scanUnmatched: [], // F23: [{ key, receiptName, price, manualTarget, addNew }] — baris struk tanpa kecocokan otomatis
+    scanMissing: [], // F23: [{ id, name }] — bahan daftar aktif yang tidak ketemu di struk (tetap belum dicentang)
+    scanMerchant: '', scanTotal: 0, // F23: info struk untuk pratinjau (nama toko + total)
     listsLoading: true, // RH: daftar masih dimuat — empty state "Belum ada daftar" hanya bila ini false DAN lists kosong
     itemsLoading: true, // RH: isi daftar aktif masih dimuat — hitungan/empty state isi hanya bila ini false
     offline: false,
@@ -1126,6 +1199,7 @@ window.rkApp = function () {
       this.priceHistory = []; this.historyLoaded = false; this.listsLoading = true; this.itemsLoading = true;
       this.historyByList = []; this.deleteHistoryOpen = false; this.deleteHistoryTarget = null; this.deleteHistoryCount = 0; this.deleteHistoryFrom = 'history';
       this.bulkStockOpen = false; this.bulkStockTarget = null; this.bulkStockPreview = []; // F22
+      this.scanOpen = false; this.scanRows = []; this.scanUnmatched = []; this.scanMissing = []; this.scanBusy = false; this.scanMerchant = ''; this.scanTotal = 0; // F23
       this.monthlySummary = []; this.topItems = []; this.showOlderMonths = false;
       this.activeListId = null; this.tab = 'belanja'; this.shopView = 'list'; this.ingatView = 'attention';
       this.email = ''; this.password = '';
@@ -2162,6 +2236,232 @@ window.rkApp = function () {
       if (merged > 0) parts.push(merged + ' ditambah');
       if (added > 0) parts.push(added + ' baru');
       this.showToast(total + ' bahan masuk stok' + (parts.length ? ': ' + parts.join(', ') : '') + '.');
+    },
+
+    /* ================= F23: scan struk buat ceklis belanja ================= */
+    /* Memakai fungsi Edge Function DuitKita yang SUDAH ADA: ai-scan-receipt
+       (proyek Supabase yang sama, sesi login yang sama — dipanggil lewat
+       this.sb.functions.invoke; TIDAK ADA kunci API di kode klien).
+       Kontrak fungsi (deploy-ai-fix, PR #21, 2026-11-30):
+       - body: { imageBase64, mimeType ('image/jpeg'), categories, wallets }
+       - respons selalu HTTP 200: { ok:true, parsed:{ kind, type, amount,
+         occurredAt, merchant, note, categoryId, walletId, toWalletId,
+         needWant, items:[{ note:"nama item (qty)", amount, categoryId,
+         needWant }] } } atau { ok:false, error }.
+       - items HANYA terisi bila struk punya >1 barang berbeda; bila 1 item
+         atau bukti transfer, items = [] (lihat applyScanResponse).
+       - validateParsed mewajibkan categoryId TIDAK KOSONG di parsed + tiap
+         item; bila daftar categories yang dikirim tidak kosong, ID-nya harus
+         ada di daftar itu. Karena RumahKita tidak punya kategori DuitKita,
+         dikirim SATU kategori dummy ("rk-belanja") supaya model punya ID
+         yang sah untuk dipilih — categoryId-nya diabaikan di klien.
+         (Mengirim categories: [] berisiko: model tanpa pilihan ID bisa
+         mengembalikan "" → fungsi menolak "Kategori dari AI kosong.")
+       - Batas: 30 panggilan AI sukses per akun per 6 jam (ai_usage),
+         dipakai bersama SEMUA fitur AI DuitKita; kuota hanya terpakai bila
+         Gemini sukses. Body maks 2 MB; nominal maks Rp1 miliar.
+       Gambar dikecilkan dulu seperti DuitKita (compressImage 768px/0.65)
+       supaya payload kecil — pola yang sama dengan yang dipakai fungsi ini. */
+
+    /* DuitKita compressImage (index.supabase.html:5502) — FileReader +
+       canvas, JPEG 768px kualitas 0.65, tolak bukan-gambar / >10 MB. */
+    compressImage(file, maxWidth = 768, quality = 0.65) {
+      if (!file || !String(file.type || '').startsWith('image/')) return Promise.reject(new Error('File harus berupa gambar.'));
+      if ((file.size || 0) > 10 * 1024 * 1024) return Promise.reject(new Error('Ukuran gambar maksimal 10 MB.'));
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const img = new Image();
+          img.onload = () => {
+            let w = img.width, h = img.height;
+            if (w > maxWidth) { h = Math.round((h * maxWidth) / w); w = maxWidth; }
+            const canvas = document.createElement('canvas');
+            canvas.width = w; canvas.height = h;
+            canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+            resolve(canvas.toDataURL('image/jpeg', quality).split(',')[1]);
+          };
+          img.onerror = () => reject(new Error('Gambar tidak terbaca.'));
+          img.src = e.target.result;
+        };
+        reader.onerror = () => reject(new Error('Gambar tidak terbaca.'));
+        reader.readAsDataURL(file);
+      });
+    },
+
+    /* F23: foto struk -> kecilkan -> panggil ai-scan-receipt -> pratinjau
+       (atau pesan ramah bila gagal). TIDAK mengubah daftar sebelum
+       "Terapkan" di modal. */
+    async scanReceiptFile(file) {
+      if (!this.activeList || this.scanBusy) return;
+      if (!file) return;
+      this.scanBusy = true;
+      try {
+        const base64 = await this.compressImage(file, 768, 0.65);
+        if (!this.sb || !this.sb.functions || typeof this.sb.functions.invoke !== 'function') {
+          this.showToast('Scan struk belum tersedia — coba lagi nanti.');
+          return;
+        }
+        const { data, error } = await this.sb.functions.invoke('ai-scan-receipt', {
+          body: {
+            imageBase64: base64, mimeType: 'image/jpeg',
+            categories: [{ id: 'rk-belanja', name: 'Belanja', type: 'expense' }],
+            wallets: [],
+          },
+        });
+        this.applyScanResponse({ data, error });
+      } catch (e) {
+        this.showToast((e && e.message) || 'Gagal membaca struk — coba lagi.');
+      } finally {
+        this.scanBusy = false;
+      }
+    },
+
+    /* F23: olah hasil invoke — pesan fungsi (termasuk batas pemakaian AI)
+       ditampilkan apa adanya (sudah bahasa Indonesia yang ramah); bila
+       tidak ada rincian per bahan (items kosong), JANGAN buka pratinjau:
+       total saja tidak cukup untuk mencocokkan, jadi arahkan ke manual. */
+    applyScanResponse(res) {
+      const data = res && res.data;
+      if (res && res.error) { this.showToast('Gagal menghubungi AI — coba lagi.'); return; }
+      if (!data || !data.ok) { this.showToast((data && data.error) || 'Gagal membaca struk — coba lagi.'); return; }
+      const parsed = data.parsed || {};
+      const lines = Array.isArray(parsed.items) ? parsed.items.filter((x) => x && Number(x.amount) > 0) : [];
+      if (lines.length === 0) {
+        const total = Math.round(Number(parsed.amount) || 0);
+        this.showToast(total > 0
+          ? 'Struk terbaca (total ' + this.fmtMoney(total) + '), tapi tidak ada rincian per bahan — centang + isi harga manual ya.'
+          : 'Tidak ada bahan yang terbaca di struk — coba foto yang lebih jelas, atau centang + isi harga manual.');
+        return;
+      }
+      this.buildScanPreview(parsed);
+    },
+
+    /* F23: pencocokan KONSUMTIF (satu kata kunci): semua kata di nama bahan
+       daftar harus muncul sebagai kata utuh di nama baris struk
+       (normalisasi rkNormName yang sama seperti riwayat harga). "Beras"
+       cocok ke "Beras Premium 5kg"; "Beras Merah" butuh "beras" DAN
+       "merah". Bila dua bahan daftar cocok ke satu baris struk, yang
+       menang yang namanya paling spesifik (kata terbanyak, lalu terpanjang).
+       Bila ragu -> null (masuk "Tidak ada di daftar", Ahmad yang memilih). */
+    matchReceiptLine(receiptName) {
+      const rWords = rkNormName(receiptName).split(' ').filter(Boolean);
+      if (!rWords.length) return null;
+      let best = null;
+      for (const it of this.items) {
+        const lWords = rkNormName(it.name).split(' ').filter(Boolean);
+        if (!lWords.length) continue;
+        if (!lWords.every((w) => rWords.includes(w))) continue;
+        const score = lWords.length * 100 + rkNormName(it.name).length;
+        if (!best || score > best.score) best = { item: it, score };
+      }
+      return best ? best.item : null;
+    },
+
+    /* F23: bangun pratinjau dari parsed — tiap baris struk dicocokkan
+       (satu bahan daftar paling banyak dipakai sekali; baris berikutnya
+       yang menunjuk bahan yang sama jadi "tidak cocok"). Baris yang sudah
+       dicentang tetap bisa dicocokkan: pratinjau menandai "sudah dicentang"
+       dan konfirmasi hanya memperbarui harganya. */
+    buildScanPreview(parsed) {
+      const lines = (parsed.items || []).filter((x) => x && Number(x.amount) > 0);
+      const used = new Set();
+      const rows = [], unmatched = [];
+      lines.forEach((ln, i) => {
+        const price = Math.round(Number(ln.amount));
+        const target = this.matchReceiptLine(ln.note);
+        if (target && !used.has(target.id)) {
+          used.add(target.id);
+          rows.push({
+            key: 'm' + i, itemId: target.id, listName: target.name,
+            receiptName: ln.note, price, oldPrice: target.price,
+            alreadyDone: !!target.is_done, apply: true,
+          });
+        } else {
+          unmatched.push({ key: 'u' + i, receiptName: ln.note, price, manualTarget: '', addNew: false });
+        }
+      });
+      this.scanRows = rows;
+      this.scanUnmatched = unmatched;
+      this.scanMissing = this.items.filter((it) => !used.has(it.id)).map((it) => ({ id: it.id, name: it.name }));
+      this.scanMerchant = parsed.merchant || '';
+      this.scanTotal = Math.round(Number(parsed.amount) || 0);
+      this.scanOpen = true;
+    },
+
+    /* F23: hitungan untuk label tombol "Terapkan (N)". */
+    scanApplyCount() {
+      const rows = (this.scanRows || []).filter((r) => r.apply).length;
+      const extra = (this.scanUnmatched || []).filter((u) => u.manualTarget || u.addNew).length;
+      return rows + extra;
+    },
+
+    /* F23: terapkan pratinjau — WAJIB lewat jalur yang sudah ada:
+       bahan yang sudah ada: toggleItem (bila belum dicentang) + savePrice
+       (total sementara, petunjuk "terakhir", riwayat harga, dialog Selesai
+       ikut benar). Bahan baru dari struk: insert dengan bentuk yang sama
+       seperti addItem (is_done true + harga langsung) lalu muat ulang
+       petunjuk "terakhir" sekali di akhir. Baris tanpa harga / tanpa target
+       dilewati dan dihitung sebagai "dilewati" (tidak ada toast gagal
+       yang menakutkan — pratinjau sudah memberi kesempatan mengoreksi). */
+    async confirmScanReceipt() {
+      if (!this.activeList) { this.scanOpen = false; return; }
+      const applied = new Set();
+      let checked = 0, priced = 0, added = 0, skipped = 0;
+      for (const row of this.scanRows) {
+        if (!row.apply) { skipped++; continue; }
+        const price = Math.round(Number(row.price) || 0);
+        if (price <= 0) { skipped++; continue; }
+        const it = this.items.find((x) => x.id === row.itemId);
+        if (!it || applied.has(it.id)) { skipped++; continue; }
+        applied.add(it.id);
+        if (!it.is_done) {
+          await this.toggleItem(it);
+          if (!it.is_done) { skipped++; continue; }
+          checked++;
+        }
+        await this.savePrice(it, price);
+        priced++;
+      }
+      for (const u of this.scanUnmatched) {
+        const price = Math.round(Number(u.price) || 0);
+        if (price <= 0) continue;
+        if (u.manualTarget) {
+          if (applied.has(u.manualTarget)) { skipped++; continue; }
+          const it = this.items.find((x) => x.id === u.manualTarget);
+          if (!it) { skipped++; continue; }
+          applied.add(u.manualTarget);
+          if (!it.is_done) {
+            await this.toggleItem(it);
+            if (!it.is_done) { skipped++; continue; }
+            checked++;
+          }
+          await this.savePrice(it, price);
+          priced++;
+        } else if (u.addNew) {
+          const name = (u.receiptName || '').trim().slice(0, 80);
+          if (!name) continue;
+          const row = {
+            household_id: this.householdId, list_id: this.activeListId,
+            name, qty: 1, unit: 'bebas', section: 'Lainnya', note: '',
+            is_done: true, done_by: this.user.id, done_by_name: this.myName,
+            done_at: new Date().toISOString(), source: 'manual',
+            created_by: this.user.id, created_by_name: this.myName, price,
+          };
+          const { data, error } = await this.sb.from('rk_shop_items').insert(row).select().single();
+          if (error) { skipped++; continue; }
+          this.items.push(data);
+          added++; checked++; priced++;
+        }
+      }
+      this.scanOpen = false; this.scanRows = []; this.scanUnmatched = []; this.scanMissing = [];
+      this.scanMerchant = ''; this.scanTotal = 0;
+      this.refreshCounts(); this.saveCache();
+      await this.loadLastPrices();
+      const parts = [];
+      if (checked) parts.push(checked + ' dicentang');
+      if (priced) parts.push(priced + ' harga terisi');
+      if (added) parts.push(added + ' bahan baru');
+      this.showToast(parts.length ? 'Struk diterapkan: ' + parts.join(', ') + '.' : 'Tidak ada yang diterapkan dari struk.');
     },
 
     /* ---- F2: umpan otomatis Ingat dari Stok ---- */
