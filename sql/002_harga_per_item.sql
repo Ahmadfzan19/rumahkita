@@ -1,0 +1,55 @@
+-- ============================================================================
+-- RumahKita — R3: harga per item (kolom price di rk_shop_items)
+-- ============================================================================
+-- TUJUAN
+--   Satu kolom harga (rupiah, nullable) di rk_shop_items: harga yang dibayar
+--   untuk satu baris bahan, diisi saat bahan dicentang di pasar. NULL =
+--   belum diisi harga (harga opsional). Total belanja DIHITUNG dari item
+--   (tidak ada kolom total baru di rk_shopping_lists); arsip membaca item
+--   yang sama lewat FK, jadi catatan belanja (bahan + harga + total +
+--   tanggal) otomatis tersimpan.
+--
+-- ATURAN KERAS (mengikat, dari dokumen rancangan seksi 2):
+--   1. Berkas ini HANYA MENAMBAH SATU KOLOM pada tabel rk_shop_items
+--      milik RumahKita sendiri. DILARANG menyentuh objek DuitKita apa
+--      pun (tabel, fungsi, policy, GRANT, publikasi).
+--   2. TIDAK ada tabel/kolom baru lain, TIDAK ada GRANT baru (kolom
+--      mewarisi grant tabel), TIDAK ada perubahan RLS/policy/publikasi.
+--   3. Idempotent: ADD COLUMN IF NOT EXISTS — aman dijalankan ulang.
+--   4. Baris lama (harga belum ada) mendapat NULL — tidak ada data yang
+--      diubah atau dihapus.
+--
+-- CARA MENERAPKAN (parent, lewat dashboard Supabase — SQL Editor):
+--   1. UJI ROLLBACK DULU: jalankan seluruh berkas di dalam
+--      BEGIN; ... ROLLBACK; dan baca hasilnya sebelum commit.
+--   2. Bila uji lolos, jalankan sekali lagi tanpa ROLLBACK.
+--   3. Berkas ini idempotent: aman dijalankan ulang bila terputus di
+--      tengah jalan.
+--   4. Verifikasi: SELECT column_name, data_type, is_nullable
+--      FROM information_schema.columns
+--      WHERE table_schema = 'public' AND table_name = 'rk_shop_items'
+--        AND column_name = 'price';
+--      -- harus 1 baris: price | numeric | YES
+--
+-- CATATAN PENERAPAN (penting):
+--   Aplikasi R3 SUDAH di-deploy sebelum migrasi ini diterapkan. Aplikasi
+--   dirancang tahan terhadap itu: query harga terakhir dibungkus try/catch
+--   (gagal -> petunjuk harga kosong, aplikasi tetap jalan), dan
+--   SELECT * atas rk_shop_items tidak gagal bila kolom belum ada. Yang
+--   gagal hanya penyimpanan harga (toast "Gagal menyimpan harga") sampai
+--   migrasi ini diterapkan. Jadi: terapkan migrasi ini SEBELUM uji live R3.
+-- ============================================================================
+
+ALTER TABLE public.rk_shop_items ADD COLUMN IF NOT EXISTS price numeric;
+
+-- ----------------------------------------------------------------------------
+-- Verifikasi cepat setelah apply (jalankan manual di SQL Editor):
+--   SELECT column_name, data_type, is_nullable
+--     FROM information_schema.columns
+--     WHERE table_schema = 'public' AND table_name = 'rk_shop_items'
+--       AND column_name = 'price';
+--   -- harus 1 baris: price | numeric | YES
+--   SELECT COUNT(*) FROM public.rk_shop_items WHERE price IS NOT NULL;
+--   -- 0 untuk data lama (semua NULL) — wajar; harga terisi saat bahan
+--   -- dicentang + diisi harganya di aplikasi.
+-- ----------------------------------------------------------------------------

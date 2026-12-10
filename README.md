@@ -5,6 +5,8 @@ Aplikasi operasional rumah tangga Ahmad & Ayu — pendamping DuitKita.
 
 - **Belanja** 🛒 — daftar belanja bersama (real-time), Langganan, arsip, hapus daftar.
   Tampilan R2: latar hangat, tambah cepat satu baris, label bagian ber-emoji.
+  R3: harga per bahan saat dicentang, total otomatis, arsip jadi catatan
+  belanja (bahan + harga + total), petunjuk "terakhir Rp X".
 - **Menu** 🍳 — *segera (Fase 3).*
 - **Stok** 📦 — *segera (Fase 2).*
 - **Dokumen** 🗂️ — *segera (Fase 4).*
@@ -41,7 +43,11 @@ Jalankan `sql/001_rumahkita_fase1.sql` di SQL Editor Supabase
 baca hasilnya, baru jalankan tanpa rollback. Berkas itu hanya
 `CREATE TABLE` + `CREATE POLICY` + `GRANT` + penambahan ke publikasi
 Realtime untuk tabel `rk_*`; tidak ada `ALTER`/`DROP`/`UPDATE` atas
-objek DuitKita.
+objek DuitKita. **R3:** jalankan juga `sql/002_harga_per_item.sql`
+(uji rollback dulu) — hanya menambah satu kolom `price` (nullable)
+di `rk_shop_items`; tanpa GRANT/RLS/publikasi baru. Terapkan 002
+SEBELUM uji live R3 (aplikasi tahan bila kolom belum ada, tapi harga
+tidak bisa tersimpan sampai 002 diterapkan).
 
 ## Pengembangan
 
