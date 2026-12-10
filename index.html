@@ -251,6 +251,41 @@
         </div>
         <p x-show="!activeList" class="text-xs text-slate-400 mt-2">Scan struk butuh daftar belanja aktif — buat dulu di atas.</p>
       </div>
+
+      <!-- OB: Obrolan Rumah (F2.7) — umpan chat di Beranda, di bawah
+           Aksi cepat. Catatan (rk_messages) + peristiwa turunan (daftar
+           selesai + stok habis — dihitung ulang dari data yang ada,
+           tanpa tulis baru). Catatan sendiri rata kanan teal, catatan
+           orang lain + peristiwa rata kiri putih. -->
+      <div data-ob="chat">
+        <h2 class="text-base font-bold">💬 Obrolan Rumah</h2>
+        <div class="mt-2 bg-white rounded-2xl border border-slate-200 shadow-sm p-3">
+          <div x-show="chatFeed().length > 0" class="space-y-2">
+            <template x-for="it in chatFeed()" :key="it.id">
+              <div :class="it.kind === 'note' && it.senderId === user.id ? 'flex justify-end' : 'flex justify-start'">
+                <div :class="it.kind === 'note' && it.senderId === user.id ? 'bg-teal-600 text-white' : 'bg-slate-100 text-slate-800'" class="max-w-[85%] rounded-2xl px-3 py-2">
+                  <span class="block text-xs font-semibold" :class="it.kind === 'note' && it.senderId === user.id ? 'text-teal-100' : 'text-slate-500'" x-text="it.kind === 'note' ? ((it.senderId === user.id ? 'Kamu' : it.senderName) + ' • ' + fmtChatTime(it.at)) : fmtDate(it.at)"></span>
+                  <span class="block text-sm break-words" x-text="it.kind === 'note' ? it.text : (it.icon + ' ' + it.title)"></span>
+                  <span x-show="it.kind === 'event' && it.total > 0" class="block text-xs font-semibold text-slate-500" x-text="'Total ' + fmtMoney(it.total)"></span>
+                </div>
+              </div>
+            </template>
+          </div>
+          <div x-show="!chatLoading && chatFeed().length === 0" class="text-sm text-slate-500 text-center py-3" x-text="'Belum ada obrolan — sapa ' + otherName() + ' dulu 👋'"></div>
+          <!-- OB: composer — input 200 karakter + Kirim. Nonaktif bila
+               tabel belum ada (pra-migrasi 005) atau sedang mengirim. -->
+          <div class="mt-3 flex gap-2">
+            <input type="text" x-model="chatText" maxlength="200" :disabled="!chatReady || chatSending" :placeholder="'Tulis pesan buat ' + otherName() + '…'" aria-label="Tulis pesan" data-ob="composer"
+                   class="flex-1 min-w-0 rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 disabled:opacity-50 disabled:bg-slate-50">
+            <button @click="sendChat()" :disabled="!chatReady || chatSending || !chatText.trim()" data-ob="send"
+                    class="shrink-0 rounded-xl bg-teal-600 disabled:opacity-50 text-white font-semibold text-sm px-4 min-h-[44px]">Kirim</button>
+          </div>
+          <div class="mt-1 flex items-center justify-between gap-2">
+            <span x-show="chatMissing" class="text-xs text-slate-400">Obrolan belum disiapkan.</span>
+            <span class="text-xs text-slate-400 ml-auto" x-text="chatText.length + '/200'"></span>
+          </div>
+        </div>
+      </div>
     </section>
 
     <!-- ============ TAB: BELANJA ============ -->
@@ -1331,6 +1366,14 @@ window.rkApp = function () {
     rtStatus: 'idle',
     rtChannel: null,
     rtStockChannel: null, // F2: channel Realtime khusus tabel stok
+    /* ---------- OB: obrolan rumah ---------- */
+    chatMessages: [], // OB: rk_messages (catatan Ahmad/Ayu), terbaru dulu
+    chatText: '', // OB: isi composer
+    chatLoading: true, // OB: catatan masih dimuat — empty state ditahan seperti RH
+    chatReady: false, // OB: tabel rk_messages ada + termuat
+    chatMissing: false, // OB: tabel rk_messages belum ada (pra-migrasi 005)
+    chatSending: false, // OB: sedang mengirim catatan
+    rtChatChannel: null, // OB: channel Realtime khusus rk_messages
 
     /* ---------- ui belanja ---------- */
     shopView: 'list', // list | staples | archive
@@ -1399,6 +1442,10 @@ window.rkApp = function () {
       this.rtChannel = null;
       if (this.rtStockChannel && this.rtStockChannel.unsubscribe) { try { await this.rtStockChannel.unsubscribe(); } catch (e) {} }
       this.rtStockChannel = null;
+      if (this.rtChatChannel && this.rtChatChannel.unsubscribe) { try { await this.rtChatChannel.unsubscribe(); } catch (e) {} }
+      this.rtChatChannel = null;
+      this.chatMessages = []; this.chatText = '';
+      this.chatLoading = true; this.chatReady = false; this.chatMissing = false; this.chatSending = false; // OB
       this.user = null; this._enteredId = null;
       this.householdId = ''; this.myName = '';
       this.lists = []; this.archiveLists = []; this.items = []; this.staples = []; this.moments = [];
@@ -1433,6 +1480,7 @@ window.rkApp = function () {
       await this.loadAll();
       if (this.activeListId) this.subscribeRealtime();
       this.subscribeStockRealtime(); // F2: stok ikut realtime dua HP (channel sendiri, tidak tergantung daftar aktif)
+      this.subscribeChatRealtime(); // OB: catatan ikut realtime dua HP (channel sendiri, tidak tergantung daftar aktif)
     },
 
     async retryAfterSchema() {
@@ -1512,7 +1560,7 @@ window.rkApp = function () {
       // R3: petunjuk harga terakhir — terpisah dari muatan utama supaya
       // gagalnya query ini (mis. kolom price belum ada karena migrasi 002
       // belum diterapkan) TIDAK merusak muat data.
-      if (this.view === 'app') { await this.loadLastPrices(); await this.loadPriceHistory(); await this.loadStock(); }
+      if (this.view === 'app') { await this.loadLastPrices(); await this.loadPriceHistory(); await this.loadStock(); await this.loadChat(); }
     },
 
     async loadItems(listId) {
@@ -2856,6 +2904,125 @@ window.rkApp = function () {
       if (it.isFeed) { this.openAttentionItem(it); return; }
       this.switchTab('ingat');
       this.openMomentDetail(it);
+    },
+
+    /* ================= OB: obrolan rumah (F2.7) ================= */
+    /* OB: muat catatan rk_messages. Tahan pra-migrasi 005 (pola F2):
+       tabel belum ada (42P01 / PGRST205) atau belum diberi GRANT
+       (42501) -> catatan kosong + composer nonaktif; umpan tetap
+       menampilkan peristiwa turunan (dari data yang sudah ada) dan
+       Beranda yang lain tetap jalan. Gagal lain (mis. jaringan putus):
+       pertahankan catatan lama. */
+    async loadChat() {
+      this.chatLoading = true;
+      try {
+        const { data, error } = await this.sb.from('rk_messages').select('*').eq('household_id', this.householdId).order('created_at', { ascending: false }).limit(100);
+        if (error) throw error;
+        const rows = data || [];
+        rows.sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')));
+        this.chatMessages = rows;
+        this.chatReady = true;
+        this.chatMissing = false;
+      } catch (e) {
+        if (this._isMissingTable(e) || (e && e.code === '42501')) {
+          this.chatMessages = [];
+          this.chatReady = false;
+          this.chatMissing = true;
+        }
+      }
+      this.chatLoading = false;
+    },
+
+    /* OB: nama lawan bicara di rumah — aplikasi ini hanya Ahmad & Ayu. */
+    otherName() {
+      return this.myName === 'Ahmad' ? 'Ayu' : 'Ahmad';
+    },
+
+    /* OB: jam catatan — hari ini tampil jam (HH:mm), hari lain tanggal. */
+    fmtChatTime(iso) {
+      if (!iso) return '';
+      const d = new Date(iso);
+      if (isNaN(d.getTime())) return String(iso);
+      const now = new Date();
+      if (d.toDateString() === now.toDateString()) {
+        return d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+      }
+      return this.fmtDate(iso);
+    },
+
+    /* OB: peristiwa turunan (TANPA tulis baru) — daftar belanja selesai
+       (nama + total dari section Riwayat R41 + tanggal selesai) dan stok
+       ditandai habis (nama + tanggal). Dihitung ulang tiap render dari
+       data yang sama, jadi deterministik dan identik di kedua HP.
+       Daftar tanpa bahan ber-harga tetap muncul sebagai peristiwa
+       (tanpa total). Maks 10 peristiwa terakhir. */
+    chatEvents() {
+      const totals = {};
+      (this.historyByList || []).forEach((s) => { totals[s.listId] = s.total; });
+      const evs = [];
+      (this.archiveLists || []).forEach((l) => {
+        evs.push({
+          kind: 'event', id: 'ev-list-' + l.id, icon: '🛒',
+          title: 'Selesai belanja "' + (l.name || 'Daftar') + '"',
+          total: totals[l.id] || 0, at: l.done_at || l.created_at || '',
+        });
+      });
+      (this.pantry || []).filter((p) => p.status === 'finished').forEach((p) => {
+        evs.push({
+          kind: 'event', id: 'ev-pantry-' + p.id, icon: '🥕',
+          title: '"' + (p.name || 'Bahan') + '" habis',
+          total: 0, at: p.finished_at || p.created_at || '',
+        });
+      });
+      evs.sort((a, b) => String(b.at || '').localeCompare(String(a.at || '')));
+      return evs.slice(0, 10);
+    },
+
+    /* OB: umpan gabungan — catatan + peristiwa, terbaru dulu, maks 20. */
+    chatFeed() {
+      const notes = (this.chatMessages || []).map((m) => ({
+        kind: 'note', id: 'note-' + m.id, senderId: m.sender_id,
+        senderName: (m.sender_name || '').trim() || 'Rumah', text: m.text || '', at: m.created_at || '',
+      }));
+      const all = notes.concat(this.chatEvents());
+      all.sort((a, b) => String(b.at || '').localeCompare(String(a.at || '')));
+      return all.slice(0, 20);
+    },
+
+    /* OB: kirim catatan. Teks dipotong ke 200 karakter (pertahanan bila
+       maxlength di DOM dilewati). Gagal -> toast ramah + teks
+       dipertahankan (tidak hilang). Berhasil -> catatan langsung muncul
+       di umpan (tanpa reload halaman). */
+    async sendChat() {
+      const text = (this.chatText || '').slice(0, 200).trim();
+      if (!text || !this.user || this.chatSending) return;
+      this.chatSending = true;
+      try {
+        const row = {
+          household_id: this.householdId, sender_id: this.user.id,
+          sender_name: this.myName, kind: 'note', text,
+        };
+        const { data, error } = await this.sb.from('rk_messages').insert(row).select().single();
+        if (error) throw error;
+        if (data) this.chatMessages = [data, ...(this.chatMessages || [])];
+        this.chatText = '';
+      } catch (e) {
+        this.showToast('Gagal mengirim — coba lagi.');
+      }
+      this.chatSending = false;
+    },
+
+    /* OB: Realtime khusus rk_messages (channel sendiri, mengikuti pola
+       rk-stock — tidak tergantung daftar aktif, supaya catatan Ayu
+       muncul live di HP Ahmad tanpa reload, dan sebaliknya). Muat ulang
+       penuh seperti loadStock (bukan mengandalkan payload.new). */
+    subscribeChatRealtime() {
+      if (!this.sb) return;
+      if (this.rtChatChannel && this.rtChatChannel.unsubscribe) { try { this.rtChatChannel.unsubscribe(); } catch (e) {} }
+      const ch = this.sb.channel('rk-chat');
+      ch.on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'rk_messages' }, () => { this.loadChat(); });
+      this.rtChatChannel = ch;
+      ch.subscribe();
     },
 
     /* ================= belanja: daftar ================= */

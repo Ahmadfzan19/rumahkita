@@ -148,6 +148,12 @@ brand — tapi brand tidak bisa tersimpan sampai 003 diterapkan).
 penambahan ke publikasi Realtime. Terapkan 004 SEBELUM uji live Fase 2
 (aplikasi tahan bila tabel belum ada — tab Stok tampil kosong dengan
 petunjuk berkas SQL — tapi stok tidak bisa tersimpan sampai 004
+diterapkan). **F2.7:** jalankan juga `sql/005_obrolan_rumah.sql`
+(uji rollback dulu) — membuat satu tabel baru `rk_messages` + index +
+RLS + GRANT ke `authenticated` + penambahan ke publikasi Realtime.
+Terapkan 005 SEBELUM uji live F2.7 (aplikasi tahan bila tabel belum ada
+— umpan tetap menampilkan peristiwa turunan, composer dinonaktifkan
+dengan petunjuk — tapi catatan tidak bisa terkirim sampai 005
 diterapkan).
 
 ## Pengembangan
