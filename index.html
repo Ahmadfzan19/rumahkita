@@ -112,6 +112,116 @@
       <span class="ml-auto text-amber-700 font-bold" aria-hidden="true">›</span>
     </button>
 
+    <!-- ============ TAB: BERANDA (BR — F2.5) ============ -->
+    <!-- BR: layar ringkasan — satu layar langsung tahu "rumah lagi gimana".
+         Tanpa data/SQL baru: perhatian (logika Ingat yang sama),
+         daftar aktif, hitungan stok, total bulan berjalan (R6).
+         Tab Ingat tetap ada (detail pengingat); Beranda ringkasannya. -->
+    <section x-show="tab === 'beranda'" class="mt-3 space-y-4" data-br="home">
+
+      <!-- BR: Perlu perhatian — momen sudah lewat / ≤7 hari + umpan stok
+           sudah lewat / ≤7 hari (sama seperti banner + lencana Ingat).
+           Maks 5 baris (yang paling dekat dulu), sisanya di Ingat.
+           Bila kosong: "Semua aman 🎉" (bukan angka 0). -->
+      <div data-br="attention">
+        <h2 class="text-base font-bold">Perlu perhatian</h2>
+        <div x-show="berandaAttention().length > 0" class="mt-2 bg-white rounded-2xl border border-slate-200 shadow-sm divide-y divide-slate-100 overflow-hidden">
+          <template x-for="it in berandaAttention().slice(0, 5)" :key="it.id">
+            <button @click="goAttentionItem(it)" class="w-full text-left flex items-center gap-3 px-3 py-3 min-h-[56px]">
+              <span class="text-2xl shrink-0" aria-hidden="true" x-text="attIcon(it)"></span>
+              <span class="min-w-0 flex-1">
+                <span class="block text-sm font-medium truncate" x-text="it.title"></span>
+                <span class="block text-xs text-slate-500 truncate" x-text="attLine(it)"></span>
+              </span>
+              <span class="shrink-0 text-xs font-bold rounded-full px-2.5 py-1" :class="brBadgeClass(it)" x-text="attCountdown(it)"></span>
+            </button>
+          </template>
+        </div>
+        <button x-show="berandaAttention().length > 5" @click="switchTab('ingat')"
+                class="mt-2 w-full rounded-full bg-white border border-slate-300 text-xs font-semibold py-2 min-h-[36px]"
+                x-text="'Lihat semua di Ingat (' + berandaAttention().length + ')'"></button>
+        <div x-show="berandaAttention().length === 0" class="mt-2 bg-white rounded-2xl border border-slate-200 shadow-sm p-5 text-center">
+          <p class="text-sm font-semibold">Semua aman 🎉</p>
+          <p class="text-xs text-slate-500 mt-1">Tidak ada yang perlu perhatian minggu ini.</p>
+        </div>
+      </div>
+
+      <!-- BR: Belanja yang lagi jalan — daftar aktif + hitungan + total
+           (perhitungan yang sama seperti kartu Belanja). Bila tidak ada
+           daftar aktif: tombol "+ Daftar baru" (bukan kartu kosong). -->
+      <div data-br="shopping">
+        <h2 class="text-base font-bold">Belanja yang lagi jalan</h2>
+        <div x-show="activeList" class="mt-2 bg-white rounded-2xl border border-slate-200 shadow-sm p-4">
+          <!-- BR: x-show TIDAK menghapus dari DOM (tidak seperti x-if di
+               kartu Belanja) — jadi semua ekspresi di dalam harus tahan
+               activeList null (penjaga `activeList && ...`). -->
+          <p class="text-sm font-bold truncate" x-text="activeList ? activeList.name : ''"></p>
+          <p x-show="!itemsLoading" class="text-xs text-slate-500 mt-0.5" x-text="doneCount() + ' dari ' + items.length + ' terbeli' + (activeList && activeList.is_primary ? ' • Daftar utama' : '')"></p>
+          <p x-show="itemsLoading" class="text-xs text-slate-500 mt-0.5">Memuat isi daftar…</p>
+          <p x-show="pricedCount() > 0" class="text-xs font-semibold text-teal-700 mt-0.5" x-text="'Total sementara ' + fmtMoney(listTotal()) + ' (' + pricedCount() + ' dari ' + doneCount() + ' bahan ada harga)'"></p>
+          <div class="flex gap-2 mt-3">
+            <button @click="switchTab('belanja')" class="flex-1 rounded-xl bg-teal-600 text-white font-semibold text-sm py-2.5 min-h-[44px]">Lanjutkan ›</button>
+            <button @click="$refs.scanFile.click()" :disabled="scanBusy" data-br="scan"
+                    class="flex-1 rounded-xl bg-white border border-slate-300 text-slate-700 disabled:opacity-50 font-semibold text-sm py-2.5 min-h-[44px]"
+                    x-text="scanBusy ? '⏳ Membaca struk…' : '📷 Scan struk'"></button>
+          </div>
+        </div>
+        <div x-show="!activeList" class="mt-2 bg-white rounded-2xl border border-slate-200 shadow-sm p-5 text-center">
+          <p class="text-sm font-semibold">Belum ada daftar belanja</p>
+          <p class="text-xs text-slate-500 mt-1">Buat daftar pertama kamu — mis. "Pasar — Sabtu".</p>
+          <button @click="goNewList()" class="mt-3 w-full rounded-2xl bg-teal-600 text-white text-sm font-semibold py-3 min-h-[48px]">+ Daftar baru</button>
+        </div>
+      </div>
+
+      <!-- BR: Stok sekilas — hitungan stok dapur aktif (total • menipis •
+           segera kedaluwarsa). Ketuk -> tab Stok segmen Dapur. -->
+      <div data-br="stock">
+        <h2 class="text-base font-bold">Stok sekilas</h2>
+        <button @click="stockSegment = 'dapur'; switchTab('stok')" class="mt-2 w-full text-left bg-white rounded-2xl border border-slate-200 shadow-sm px-4 py-3 flex items-center gap-2 min-h-[56px]">
+          <span class="text-2xl shrink-0" aria-hidden="true">🥕</span>
+          <span class="min-w-0 flex-1">
+            <span class="block text-sm font-medium truncate" x-show="!stockLoading" x-text="stockGlanceText()"></span>
+            <span class="block text-sm text-slate-500" x-show="stockLoading">Memuat stok…</span>
+            <span class="block text-xs text-slate-500">Ketuk untuk buka Stok</span>
+          </span>
+          <span class="text-slate-400 font-bold shrink-0" aria-hidden="true">›</span>
+        </button>
+      </div>
+
+      <!-- BR: Bulan ini — total belanja bulan BERJALAN dari ringkasan R6
+           yang sama (bukan bulan terbaru bila bulan ini belum ada belanja
+           ber-harga). Ketuk -> Riwayat harga. Bila belum ada: empty state
+           jujur (bukan Rp 0 yang menyesatkan). -->
+      <div data-br="month">
+        <h2 class="text-base font-bold">Bulan ini</h2>
+        <button @click="switchTab('belanja'); openHistory()" class="mt-2 w-full text-left bg-white rounded-2xl border border-slate-200 shadow-sm px-4 py-3 flex items-center gap-2 min-h-[56px]">
+          <span class="text-2xl shrink-0" aria-hidden="true">📈</span>
+          <span class="min-w-0 flex-1">
+            <span class="block text-sm font-medium truncate" x-show="historyLoaded && currentMonthSummary()" x-text="currentMonthText()"></span>
+            <span class="block text-sm text-slate-500" x-show="historyLoaded && !currentMonthSummary()">Belum ada belanja ber-harga bulan ini</span>
+            <span class="block text-sm text-slate-500" x-show="!historyLoaded">Memuat riwayat…</span>
+            <span class="block text-xs text-slate-500">Ketuk untuk buka Riwayat harga</span>
+          </span>
+          <span class="text-slate-400 font-bold shrink-0" aria-hidden="true">›</span>
+        </button>
+      </div>
+
+      <!-- BR: Aksi cepat — satu baris tenang. Scan butuh daftar aktif
+           (nonaktif bila tidak ada); "Tambah stok" ke form Stok Dapur
+           (form TIDAK diduplikasi ke Beranda). -->
+      <div data-br="quick">
+        <h2 class="text-base font-bold">Aksi cepat</h2>
+        <div class="mt-2 grid grid-cols-3 gap-2">
+          <button @click="goNewList()" class="rounded-2xl bg-teal-600 text-white text-xs font-semibold py-3 min-h-[48px] px-2">+ Daftar baru</button>
+          <button @click="$refs.scanFile.click()" :disabled="!activeList || scanBusy" data-br="scan-quick"
+                  class="rounded-2xl bg-white border border-slate-300 text-slate-700 disabled:opacity-50 text-xs font-semibold py-3 min-h-[48px] px-2"
+                  x-text="scanBusy ? '⏳ Membaca…' : '📷 Scan struk'"></button>
+          <button @click="stockSegment = 'dapur'; switchTab('stok')" class="rounded-2xl bg-white border border-slate-300 text-slate-700 text-xs font-semibold py-3 min-h-[48px] px-2">🥕 Tambah stok</button>
+        </div>
+        <p x-show="!activeList" class="text-xs text-slate-400 mt-2">Scan struk butuh daftar belanja aktif — buat dulu di atas.</p>
+      </div>
+    </section>
+
     <!-- ============ TAB: BELANJA ============ -->
     <section x-show="tab === 'belanja'" class="mt-3">
       <div x-show="shopView === 'list'">
@@ -577,67 +687,6 @@
         </div>
       </div>
       </template>
-      <!-- F23: Modal pratinjau hasil scan struk — TIDAK mengubah apa pun sebelum "Terapkan".
-           Baris cocok: centang untuk menerapkan (bisa dibatalkan per baris), harga bisa diubah.
-           Baris tidak cocok: pilih manual bahan daftarnya, atau centang "Tambah sebagai bahan baru"
-           (langsung dicentang + harga terisi). Bahan daftar yang tidak ketemu di struk hanya
-           disebut di bawah — tetap belum dicentang. Mengikuti pola modal R1/R41/F22 (x-if). -->
-      <template x-if="scanOpen">
-      <div class="fixed inset-0 z-40 flex items-end sm:items-center justify-center bg-black/40 p-3" @click.self="scanOpen = false" data-f23="scan-preview-modal">
-        <div class="bg-white rounded-2xl w-full max-w-md p-5 max-h-[85vh] overflow-y-auto">
-          <h3 class="text-base font-bold">📷 Hasil scan struk</h3>
-          <p class="text-sm text-slate-600 mt-1" x-show="scanMerchant || scanTotal" x-text="(scanMerchant ? 'Toko: ' + scanMerchant : 'Struk') + (scanTotal ? ' • Total struk ' + fmtMoney(scanTotal) : '')"></p>
-          <div x-show="scanRows.length > 0" class="mt-3">
-            <p class="text-xs font-semibold text-teal-700 mb-1">Cocok dengan daftar kamu</p>
-            <div class="divide-y divide-slate-100 border border-slate-100 rounded-xl px-3">
-              <template x-for="row in scanRows" :key="row.key">
-                <div class="py-2">
-                  <label class="flex items-start gap-2 text-sm">
-                    <input type="checkbox" x-model="row.apply" class="mt-1 w-5 h-5 accent-teal-600 shrink-0">
-                    <span class="min-w-0 flex-1">
-                      <span class="font-medium" x-text="row.listName"></span>
-                      <span class="text-slate-500" x-text="' ← ' + row.receiptName"></span>
-                      <span x-show="row.alreadyDone" class="block text-xs text-slate-500" x-text="'Sudah dicentang — harga akan diperbarui' + (row.oldPrice != null ? ' (' + fmtMoney(row.oldPrice) + ' → ' + fmtMoney(row.price) + ')' : '')"></span>
-                    </span>
-                  </label>
-                  <div class="flex items-center gap-1.5 mt-1 pl-7">
-                    <label class="text-xs text-slate-500 shrink-0">Harga</label>
-                    <input type="text" inputmode="numeric" autocomplete="off"
-                           :value="row.price == null ? '' : Number(row.price).toLocaleString('id-ID')"
-                           @change="row.price = parsePrice($event.target.value)"
-                           class="w-28 rounded-lg border border-slate-300 px-2 py-1 text-xs focus:outline-none focus:ring-2 focus:ring-teal-500">
-                  </div>
-                </div>
-              </template>
-            </div>
-          </div>
-          <div x-show="scanUnmatched.length > 0" class="mt-3">
-            <p class="text-xs font-semibold text-amber-700 mb-1">Tidak ada di daftar</p>
-            <div class="divide-y divide-slate-100 border border-slate-100 rounded-xl px-3">
-              <template x-for="u in scanUnmatched" :key="u.key">
-                <div class="py-2 text-sm">
-                  <div class="truncate"><span x-text="u.receiptName"></span><span class="text-slate-500" x-text="' • ' + fmtMoney(u.price)"></span></div>
-                  <select x-model="u.manualTarget" class="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-teal-500" aria-label="Cocokkan ke bahan">
-                    <option value="">— tidak dicocokkan —</option>
-                    <template x-for="mi in scanMissing" :key="mi.id"><option :value="mi.id" x-text="mi.name"></option></template>
-                  </select>
-                  <label class="flex items-center gap-2 mt-1 text-xs text-slate-600">
-                    <input type="checkbox" x-model="u.addNew" :disabled="!!u.manualTarget" class="w-4 h-4 accent-teal-600">
-                    <span>＋ Tambah sebagai bahan baru (langsung dicentang + harga terisi)</span>
-                  </label>
-                </div>
-              </template>
-            </div>
-          </div>
-          <p x-show="scanMissing.length > 0" class="text-xs text-slate-500 mt-3" x-text="'Tidak ketemu di struk (tetap belum dicentang): ' + scanMissing.map((m) => m.name).join(', ')"></p>
-          <p class="text-xs text-slate-400 mt-2">Struk dikirim untuk dibaca AI (sama seperti Scan Struk di DuitKita). Pemakaian AI dibatasi 30 kali per 6 jam per akun, dipakai bersama fitur AI DuitKita.</p>
-          <div class="flex gap-2 mt-4">
-            <button @click="scanOpen = false" class="flex-1 rounded-xl bg-slate-200 text-slate-700 font-semibold text-sm py-2.5 min-h-[44px]">Batal</button>
-            <button @click="confirmScanReceipt()" class="flex-1 rounded-xl bg-teal-600 text-white font-semibold text-sm py-2.5 min-h-[44px]" x-text="'Terapkan' + (scanApplyCount() > 0 ? ' (' + scanApplyCount() + ')' : '')">Terapkan</button>
-          </div>
-        </div>
-      </div>
-      </template>
     </section>
 
     <!-- ============ TAB: STOK (F2) ============ -->
@@ -912,7 +961,7 @@
         <h2 class="text-base font-bold mt-3" x-text="tab === 'menu' ? 'Menu' : 'Dokumen'"></h2>
         <p class="text-sm text-slate-500 mt-1" x-text="tab === 'menu' ? 'Buku resep dan rencana masak seminggu — sekali ketuk jadi daftar belanja, dikurangi stok yang masih ada.' : 'Arsip dokumen keluarga — Buku Nikah, KK, KTP, SIM, STNK, dan polis — lengkap dengan pengingat kedaluwarsa.'"></p>
         <p class="text-xs text-slate-400 mt-3">Stok sudah jadi di Fase 2. Modul ini menyusul setelah Stok terbukti kepakai berdua.</p>
-        <button @click="switchTab('belanja')" class="mt-4 rounded-xl bg-teal-600 text-white font-semibold text-sm px-5 py-2.5 min-h-[44px]">Kembali ke Belanja</button>
+        <button @click="switchTab('beranda')" class="mt-4 rounded-xl bg-teal-600 text-white font-semibold text-sm px-5 py-2.5 min-h-[44px]">Kembali ke Beranda</button>
       </div>
     </section>
 
@@ -1035,12 +1084,79 @@
       </template>
     </section>
 
+    <!-- BR (F2.5): modal pratinjau scan struk PINDAH ke level aplikasi
+         (dulu di dalam section Belanja) — supaya scan dari Beranda
+         juga menampilkan modal (section Belanja display:none saat
+         tab Beranda; modal fixed ini hanya bergantung pada state scan).
+         Isi modal TIDAK diubah. -->
+      <!-- F23: Modal pratinjau hasil scan struk — TIDAK mengubah apa pun sebelum "Terapkan".
+           Baris cocok: centang untuk menerapkan (bisa dibatalkan per baris), harga bisa diubah.
+           Baris tidak cocok: pilih manual bahan daftarnya, atau centang "Tambah sebagai bahan baru"
+           (langsung dicentang + harga terisi). Bahan daftar yang tidak ketemu di struk hanya
+           disebut di bawah — tetap belum dicentang. Mengikuti pola modal R1/R41/F22 (x-if). -->
+      <template x-if="scanOpen">
+      <div class="fixed inset-0 z-40 flex items-end sm:items-center justify-center bg-black/40 p-3" @click.self="scanOpen = false" data-f23="scan-preview-modal">
+        <div class="bg-white rounded-2xl w-full max-w-md p-5 max-h-[85vh] overflow-y-auto">
+          <h3 class="text-base font-bold">📷 Hasil scan struk</h3>
+          <p class="text-sm text-slate-600 mt-1" x-show="scanMerchant || scanTotal" x-text="(scanMerchant ? 'Toko: ' + scanMerchant : 'Struk') + (scanTotal ? ' • Total struk ' + fmtMoney(scanTotal) : '')"></p>
+          <div x-show="scanRows.length > 0" class="mt-3">
+            <p class="text-xs font-semibold text-teal-700 mb-1">Cocok dengan daftar kamu</p>
+            <div class="divide-y divide-slate-100 border border-slate-100 rounded-xl px-3">
+              <template x-for="row in scanRows" :key="row.key">
+                <div class="py-2">
+                  <label class="flex items-start gap-2 text-sm">
+                    <input type="checkbox" x-model="row.apply" class="mt-1 w-5 h-5 accent-teal-600 shrink-0">
+                    <span class="min-w-0 flex-1">
+                      <span class="font-medium" x-text="row.listName"></span>
+                      <span class="text-slate-500" x-text="' ← ' + row.receiptName"></span>
+                      <span x-show="row.alreadyDone" class="block text-xs text-slate-500" x-text="'Sudah dicentang — harga akan diperbarui' + (row.oldPrice != null ? ' (' + fmtMoney(row.oldPrice) + ' → ' + fmtMoney(row.price) + ')' : '')"></span>
+                    </span>
+                  </label>
+                  <div class="flex items-center gap-1.5 mt-1 pl-7">
+                    <label class="text-xs text-slate-500 shrink-0">Harga</label>
+                    <input type="text" inputmode="numeric" autocomplete="off"
+                           :value="row.price == null ? '' : Number(row.price).toLocaleString('id-ID')"
+                           @change="row.price = parsePrice($event.target.value)"
+                           class="w-28 rounded-lg border border-slate-300 px-2 py-1 text-xs focus:outline-none focus:ring-2 focus:ring-teal-500">
+                  </div>
+                </div>
+              </template>
+            </div>
+          </div>
+          <div x-show="scanUnmatched.length > 0" class="mt-3">
+            <p class="text-xs font-semibold text-amber-700 mb-1">Tidak ada di daftar</p>
+            <div class="divide-y divide-slate-100 border border-slate-100 rounded-xl px-3">
+              <template x-for="u in scanUnmatched" :key="u.key">
+                <div class="py-2 text-sm">
+                  <div class="truncate"><span x-text="u.receiptName"></span><span class="text-slate-500" x-text="' • ' + fmtMoney(u.price)"></span></div>
+                  <select x-model="u.manualTarget" class="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-teal-500" aria-label="Cocokkan ke bahan">
+                    <option value="">— tidak dicocokkan —</option>
+                    <template x-for="mi in scanMissing" :key="mi.id"><option :value="mi.id" x-text="mi.name"></option></template>
+                  </select>
+                  <label class="flex items-center gap-2 mt-1 text-xs text-slate-600">
+                    <input type="checkbox" x-model="u.addNew" :disabled="!!u.manualTarget" class="w-4 h-4 accent-teal-600">
+                    <span>＋ Tambah sebagai bahan baru (langsung dicentang + harga terisi)</span>
+                  </label>
+                </div>
+              </template>
+            </div>
+          </div>
+          <p x-show="scanMissing.length > 0" class="text-xs text-slate-500 mt-3" x-text="'Tidak ketemu di struk (tetap belum dicentang): ' + scanMissing.map((m) => m.name).join(', ')"></p>
+          <p class="text-xs text-slate-400 mt-2">Struk dikirim untuk dibaca AI (sama seperti Scan Struk di DuitKita). Pemakaian AI dibatasi 30 kali per 6 jam per akun, dipakai bersama fitur AI DuitKita.</p>
+          <div class="flex gap-2 mt-4">
+            <button @click="scanOpen = false" class="flex-1 rounded-xl bg-slate-200 text-slate-700 font-semibold text-sm py-2.5 min-h-[44px]">Batal</button>
+            <button @click="confirmScanReceipt()" class="flex-1 rounded-xl bg-teal-600 text-white font-semibold text-sm py-2.5 min-h-[44px]" x-text="'Terapkan' + (scanApplyCount() > 0 ? ' (' + scanApplyCount() + ')' : '')">Terapkan</button>
+          </div>
+        </div>
+      </div>
+      </template>
+
     <p class="text-xs text-slate-400 text-center mt-8">RumahKita • Fase 2 — buat Ahmad &amp; Ayu</p>
   </div>
 
   <!-- ======================= NAV BAWAH ======================= -->
   <nav x-show="view === 'app'" class="fixed bottom-0 left-0 right-0 z-30 bg-white border-t border-slate-200 shadow-[0_-2px_8px_rgba(0,0,0,0.04)]">
-    <div class="max-w-xl mx-auto grid grid-cols-5">
+    <div class="max-w-xl mx-auto grid grid-cols-6">
       <template x-for="t in TABS" :key="t.id">
         <button @click="switchTab(t.id)" class="relative flex flex-col items-center gap-0.5 py-2 min-h-[56px]"
                 :class="tab === t.id ? 'text-teal-700' : 'text-slate-400'">
@@ -1082,6 +1198,9 @@ const RK_SECTION_LABEL = {
 };
 const RK_UNITS = ['kg', 'gram', 'liter', 'bungkus', 'ikat', 'butir', 'papan', 'bebas'];
 const RK_TABS = [
+  /* BR (F2.5 Beranda): tab pertama + landing — satu layar ringkasan
+     ("rumah lagi gimana") sebelum Belanja/Stok. */
+  { id: 'beranda', label: 'Beranda', icon: '🏠', soon: false },
   { id: 'belanja', label: 'Belanja', icon: '🛒', soon: false },
   { id: 'stok', label: 'Stok', icon: '📦', soon: false },
   { id: 'menu', label: 'Menu', icon: '🍳', soon: true },
@@ -1128,7 +1247,7 @@ window.rkApp = function () {
     _enteredId: null,
 
     /* ---------- navigasi ---------- */
-    tab: 'belanja',
+    tab: 'beranda', // BR: Beranda jadi landing (dulu 'belanja')
 
     /* ---------- data ---------- */
     lists: [],
@@ -1261,7 +1380,7 @@ window.rkApp = function () {
       this.bulkStockOpen = false; this.bulkStockTarget = null; this.bulkStockPreview = []; // F22
       this.scanOpen = false; this.scanRows = []; this.scanUnmatched = []; this.scanMissing = []; this.scanBusy = false; this.scanMerchant = ''; this.scanTotal = 0; // F23
       this.monthlySummary = []; this.topItems = []; this.showOlderMonths = false;
-      this.activeListId = null; this.tab = 'belanja'; this.shopView = 'list'; this.ingatView = 'attention';
+      this.activeListId = null; this.tab = 'beranda'; this.shopView = 'list'; this.ingatView = 'attention'; // BR: kembali ke Beranda setelah keluar
       this.email = ''; this.password = '';
       this.view = 'login';
     },
@@ -1424,6 +1543,12 @@ window.rkApp = function () {
       this.tab = t;
       if (t === 'ingat') this.ingatView = 'attention';
       if (t === 'belanja') this.shopView = 'list';
+    },
+
+    /* BR: dari Beranda ke form daftar baru di tab Belanja. */
+    goNewList() {
+      this.switchTab('belanja');
+      this.showNewList = true;
     },
 
     showToast(msg) {
@@ -1840,6 +1965,30 @@ window.rkApp = function () {
       await this.loadPriceHistory();
     },
 
+    /* BR: kunci bulan berjalan (YYYY-MM) dari tanggal hari ini — sama
+       seperti format kunci R6, supaya cocok dengan monthlySummary. */
+    currentMonthKey() {
+      const n = new Date();
+      return n.getFullYear() + '-' + String(n.getMonth() + 1).padStart(2, '0');
+    },
+
+    /* BR: ringkasan bulan BERJALAN (bukan bulan terbaru di
+       monthlySummary — bisa jadi bulan lalu bila bulan ini belum ada
+       belanja ber-harga). null bila belum ada pembelian ber-harga
+       bulan ini. */
+    currentMonthSummary() {
+      const k = this.currentMonthKey();
+      return (this.monthlySummary || []).find((m) => m.key === k) || null;
+    },
+
+    /* BR: teks "Bulan ini" — label + total + hitungan, format yang sama
+       dengan kartu ringkasan R6. */
+    currentMonthText() {
+      const m = this.currentMonthSummary();
+      if (!m) return '';
+      return m.label + ' • ' + this.fmtMoney(m.total) + ' • ' + m.listCount + ' daftar • ' + m.itemCount + ' bahan ada harga';
+    },
+
     /* ================= F2: stok ================= */
     /* F2: tanggal hari ini (lokal, YYYY-MM-DD) — untuk added_on,
        last_done_on, dan penanda "dilakukan". toISOString() (UTC) bisa
@@ -1981,6 +2130,34 @@ window.rkApp = function () {
       if (k === 'soon') return 'bg-amber-100 text-amber-800';
       if (k === 'low') return 'bg-amber-50 text-amber-700 border border-amber-200';
       return 'bg-teal-50 text-teal-700';
+    },
+
+    /* BR: hitungan ringkas stok dapur aktif (bukan finished) untuk
+       "Stok sekilas" di Beranda: total, menipis (status low),
+       segera kedaluwarsa (expired/soon, ≤3 hari — prioritas
+       pantryStatus membuat low dan soon saling lepas). */
+    stockGlance() {
+      const act = (this.pantry || []).filter((p) => p.status !== 'finished');
+      let low = 0, soon = 0;
+      act.forEach((p) => {
+        const k = this.pantryStatus(p).key;
+        if (k === 'low') low += 1;
+        else if (k === 'expired' || k === 'soon') soon += 1;
+      });
+      return { total: act.length, low, soon };
+    },
+
+    /* BR: teks "Stok sekilas" — hanya sebut menipis / segera kedaluwarsa
+       bila ada (tanpa angka 0 yang berisik). Pra-migrasi 004: jujur
+       bahwa stok belum disiapkan (bukan "0 bahan"). */
+    stockGlanceText() {
+      if (this.stockMissing) return 'Stok belum disiapkan — lihat petunjuk di tab Stok';
+      const g = this.stockGlance();
+      if (g.total === 0) return 'Belum ada bahan di dapur';
+      let s = g.total + ' bahan di dapur';
+      if (g.low > 0) s += ' • ' + g.low + ' menipis';
+      if (g.soon > 0) s += ' • ' + g.soon + ' segera kedaluwarsa';
+      return s;
     },
 
     /* F2: status garansi barang — berakhir ≤30 hari masuk umpan Ingat
@@ -2613,6 +2790,32 @@ window.rkApp = function () {
         this.switchTab('stok');
         return;
       }
+      this.openMomentDetail(it);
+    },
+
+    /* BR: daftar perhatian minggu ini di Beranda — sama seperti banner +
+       lencana (momen sudah lewat / ≤7 hari + umpan stok sudah lewat /
+       ≤7 hari), urut tanggal terdekat dulu (lewat dulu, lalu minggu ini).
+       Umpan dengan hari 8–30 (mis. garansi) TIDAK masuk — itu urusan
+       Ingat, bukan "perlu perhatian minggu ini". */
+    berandaAttention() {
+      const g = this.attentionGroups();
+      return [...g[0].items, ...g[1].items];
+    },
+
+    /* BR: warna lencana hitung mundur di Beranda — sama seperti Ingat
+       (lewat = rose, minggu ini = amber). */
+    brBadgeClass(it) {
+      const d = it.isFeed ? it.days : this.daysUntil(this.nextOccurrence(it));
+      return d < 0 ? 'bg-rose-100 text-rose-700' : 'bg-amber-100 text-amber-800';
+    },
+
+    /* BR: ketuk baris perhatian di Beranda — momen -> detail di tab Ingat
+       (openAttentionItem saja tidak pindah tab untuk momen), umpan stok ->
+       Stok di segmennya (pakai openAttentionItem). */
+    goAttentionItem(it) {
+      if (it.isFeed) { this.openAttentionItem(it); return; }
+      this.switchTab('ingat');
       this.openMomentDetail(it);
     },
 

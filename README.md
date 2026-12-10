@@ -3,6 +3,10 @@
 Aplikasi operasional rumah tangga Ahmad & Ayu — pendamping DuitKita.
 **DuitKita = uang. RumahKita = rumah. Dua aplikasi, satu akun.**
 
+- **Beranda** 🏠 — *baru di F2.5 (penanda kode "BR").* Tab pertama +
+  landing saat buka aplikasi: "Perlu perhatian", "Belanja yang lagi
+  jalan", "Stok sekilas", "Bulan ini", "Aksi cepat" — semuanya dari
+  data yang sudah dimuat (tanpa query baru).
 - **Belanja** 🛒 — daftar belanja bersama (real-time), Langganan, arsip, hapus daftar.
   Tampilan R2: latar hangat, tambah cepat satu baris, label bagian ber-emoji.
   R3: harga per bahan saat dicentang, total otomatis, arsip jadi catatan
@@ -76,6 +80,15 @@ Aplikasi operasional rumah tangga Ahmad & Ayu — pendamping DuitKita.
   terbuka); form tambah Dapur dirapikan (nama full-width, jumlah +
   satuan + lokasi sebaris, tanggal di baris sendiri); satuan "bebas"
   tidak ditampilkan di baris ringkas (sudah disembunyikan `fmtQty`).
+  F2.5 (penanda kode "BR"): tab 🏠 Beranda baru — tab pertama + landing
+  saat buka aplikasi: "Perlu perhatian" (logika Ingat yang sama, maks
+  5 baris + "Lihat semua di Ingat"), "Belanja yang lagi jalan" (daftar
+  aktif + "n dari m terbeli" + total sementara + Lanjutkan + Scan struk;
+  tanpa daftar aktif: "+ Daftar baru"), "Stok sekilas" (total • menipis
+  • segera kedaluwarsa), "Bulan ini" (total bulan berjalan dari
+  ringkasan R6), "Aksi cepat" (+ Daftar baru, Scan struk, Tambah stok).
+  Tab Ingat tetap ada (detail pengingat). Modal scan struk pindah ke
+  level aplikasi supaya scan dari Beranda menampilkan pratinjau.
 - **Menu** 🍳 — *segera (Fase 3).*
 - **Dokumen** 🗂️ — *segera (Fase 4).*
 - **Ingat** 🔔 — momen keluarga + pengingat; umpan otomatis dari Stok
