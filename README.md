@@ -16,6 +16,10 @@ Aplikasi operasional rumah tangga Ahmad & Ayu — pendamping DuitKita.
   aksi utama full-width, Arsip + Riwayat harga tombol kecil tenang;
   riwayat dikelompokkan per daftar (satu section per daftar + total)
   dengan tombol hapus per section arsip (konfirmasi dulu).
+  R5 (brand per bahan; penanda kode "R5"): kolom brand saat centang
+  (di samping harga, opsional, ada saran dari brand sebelumnya);
+  brand tampil di riwayat per daftar + arsip; badge "★ termurah" di
+  harga termurah per bahan; petunjuk "terakhir" ikut menampilkan brand.
 - **Menu** 🍳 — *segera (Fase 3).*
 - **Stok** 📦 — *segera (Fase 2).*
 - **Dokumen** 🗂️ — *segera (Fase 4).*
@@ -56,7 +60,12 @@ objek DuitKita. **R3:** jalankan juga `sql/002_harga_per_item.sql`
 (uji rollback dulu) — hanya menambah satu kolom `price` (nullable)
 di `rk_shop_items`; tanpa GRANT/RLS/publikasi baru. Terapkan 002
 SEBELUM uji live R3 (aplikasi tahan bila kolom belum ada, tapi harga
-tidak bisa tersimpan sampai 002 diterapkan).
+tidak bisa tersimpan sampai 002 diterapkan). **R5:** jalankan juga
+`sql/003_brand_per_item.sql` (uji rollback dulu) — hanya menambah satu
+kolom `brand` (text, nullable) di `rk_shop_items`; tanpa GRANT/RLS/
+publikasi baru. Terapkan 003 SEBELUM uji live R5 (aplikasi tahan bila
+kolom belum ada — riwayat + petunjuk terakhir tetap tampil tanpa
+brand — tapi brand tidak bisa tersimpan sampai 003 diterapkan).
 
 ## Pengembangan
 

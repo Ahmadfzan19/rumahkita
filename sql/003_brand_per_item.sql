@@ -1,0 +1,58 @@
+-- ============================================================================
+-- RumahKita — R5: brand per bahan (kolom brand di rk_shop_items)
+-- ============================================================================
+-- TUJUAN
+--   Satu kolom brand (teks, nullable) di rk_shop_items: merek yang dibeli
+--   untuk satu baris bahan, diisi saat bahan dicentang di pasar (di samping
+--   kolom harga). NULL/'' = tanpa brand (brand opsional — sayur pasar
+--   sering tanpa merek). Brand dipakai untuk pembanding harga antar-brand
+--   ke depan: bahan yang sama di bulan berbeda bisa beda merek, dan riwayat
+--   menunjukkan merek mana yang paling murah (badge "★ termurah").
+--
+-- ATURAN KERAS (mengikat, dari dokumen rancangan seksi 2):
+--   1. Berkas ini HANYA MENAMBAH SATU KOLOM pada tabel rk_shop_items
+--      milik RumahKita sendiri. DILARANG menyentuh objek DuitKita apa
+--      pun (tabel, fungsi, policy, GRANT, publikasi).
+--   2. TIDAK ada tabel/kolom baru lain, TIDAK ada GRANT baru (kolom
+--      mewarisi grant tabel), TIDAK ada perubahan RLS/policy/publikasi.
+--   3. Idempotent: ADD COLUMN IF NOT EXISTS — aman dijalankan ulang.
+--   4. Baris lama (brand belum ada) mendapat NULL — tidak ada data yang
+--      diubah atau dihapus.
+--
+-- CARA MENERAPKAN (parent, lewat dashboard Supabase — SQL Editor):
+--   1. UJI ROLLBACK DULU: jalankan seluruh berkas di dalam
+--      BEGIN; ... ROLLBACK; dan baca hasilnya sebelum commit.
+--   2. Bila uji lolos, jalankan sekali lagi tanpa ROLLBACK.
+--   3. Berkas ini idempotent: aman dijalankan ulang bila terputus di
+--      tengah jalan.
+--   4. Verifikasi: SELECT column_name, data_type, is_nullable
+--      FROM information_schema.columns
+--      WHERE table_schema = 'public' AND table_name = 'rk_shop_items'
+--        AND column_name = 'brand';
+--      -- harus 1 baris: brand | text | YES
+--
+-- CATATAN PENERAPAN (penting):
+--   Aplikasi R5 SUDAH di-deploy sebelum migrasi ini diterapkan. Aplikasi
+--   dirancang tahan terhadap itu: query harga terakhir dan riwayat harga
+--   yang memakai kolom brand dibungkus try/catch DENGAN fallback — bila
+--   kolom brand belum ada (error 42703), query diulang tanpa kolom brand,
+--   jadi riwayat + petunjuk harga terakhir tetap tampil (tanpa brand) dan
+--   aplikasi tetap jalan. SELECT * atas rk_shop_items tidak gagal bila
+--   kolom belum ada. Yang gagal hanya penyimpanan brand (toast "Gagal
+--   menyimpan brand") sampai migrasi ini diterapkan. Jadi: terapkan
+--   migrasi ini SEBELUM uji live R5.
+-- ============================================================================
+
+ALTER TABLE public.rk_shop_items ADD COLUMN IF NOT EXISTS brand text;
+
+-- ----------------------------------------------------------------------------
+-- Verifikasi cepat setelah apply (jalankan manual di SQL Editor):
+--   SELECT column_name, data_type, is_nullable
+--     FROM information_schema.columns
+--     WHERE table_schema = 'public' AND table_name = 'rk_shop_items'
+--       AND column_name = 'brand';
+--   -- harus 1 baris: brand | text | YES
+--   SELECT COUNT(*) FROM public.rk_shop_items WHERE brand IS NOT NULL;
+--   -- 0 untuk data lama (semua NULL) — wajar; brand terisi saat bahan
+--   -- dicentang + diisi brand-nya di aplikasi.
+-- ----------------------------------------------------------------------------

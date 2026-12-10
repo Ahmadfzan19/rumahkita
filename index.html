@@ -208,12 +208,20 @@
                         <span x-show="it.done_by_name" x-text="' • dibeli oleh ' + it.done_by_name"></span>
                       </div>
                       <!-- R3: harga yang dibayar untuk baris ini (opsional, bisa diubah) -->
+                      <!-- R5: brand yang dibeli (opsional, untuk pembanding harga antar-brand) -->
                       <div class="flex items-center gap-1.5 mt-1">
                         <label class="text-xs text-slate-500 shrink-0" :for="'rk-price-' + it.id">Harga</label>
                         <input :id="'rk-price-' + it.id" type="text" inputmode="numeric" autocomplete="off"
                                :value="priceText(it)" @change="savePrice(it, $event.target.value)"
                                placeholder="Rp" :aria-label="'Harga ' + it.name"
                                class="w-28 rounded-lg border border-slate-300 px-2 py-1 text-xs focus:outline-none focus:ring-2 focus:ring-teal-500">
+                        <input :id="'rk-brand-' + it.id" type="text" autocomplete="off"
+                               :value="it.brand || ''" @change="saveBrand(it, $event.target.value)"
+                               :list="'rk-brands-' + it.id" placeholder="Brand (opsional)" :aria-label="'Brand ' + it.name" maxlength="40"
+                               class="flex-1 min-w-0 rounded-lg border border-slate-300 px-2 py-1 text-xs focus:outline-none focus:ring-2 focus:ring-teal-500">
+                        <datalist :id="'rk-brands-' + it.id">
+                          <template x-for="b in brandSuggestions(it.name)" :key="b"><option :value="b"></option></template>
+                        </datalist>
                       </div>
                     </div>
                     <button x-show="!isStaple(it.name)" @click="addStapleFromItem(it)"
@@ -335,7 +343,7 @@
               <div x-show="expandedArchive === al.id" class="mt-2 border-t border-slate-100 pt-2">
                 <template x-for="it in archiveItems[al.id] || []" :key="it.id">
                   <div class="text-sm py-1 flex justify-between gap-2">
-                    <span class="truncate" x-text="it.name"></span>
+                    <span class="truncate"><span x-text="it.name"></span><span x-show="it.brand" class="text-slate-500" x-text="' — ' + it.brand"></span></span>
                     <!-- R3: harga per bahan yang tercatat saat belanja -->
                     <span class="text-xs text-slate-500 shrink-0" x-text="fmtQty(it) + (it.price == null ? '' : ' • ' + fmtMoney(it.price))"></span>
                   </div>
@@ -384,9 +392,11 @@
                 <template x-for="it in sec.items" :key="it.key">
                   <div class="py-1">
                     <div class="text-sm flex justify-between gap-2">
-                      <span class="truncate" x-text="it.display"></span>
+                      <span class="truncate"><span x-text="it.display"></span><span x-show="it.brand" class="text-slate-500" x-text="' — ' + it.brand"></span></span>
                       <span class="text-xs font-medium shrink-0" x-text="fmtQty(it) + ' • ' + fmtMoney(it.price)"></span>
                     </div>
+                    <!-- R5: badge harga termurah untuk bahan ini (lintas semua pembelian, bila ≥2 pembelian berharga) -->
+                    <p x-show="it.cheapest" data-r5="cheapest" class="text-xs font-semibold mt-0.5 text-amber-700">★ termurah</p>
                     <p x-show="it.deltaKind" class="text-xs font-semibold mt-0.5"
                        :class="it.deltaKind === 'up' ? 'text-rose-600' : it.deltaKind === 'down' ? 'text-teal-700' : 'text-slate-500'"
                        x-text="it.deltaText"></p>
@@ -686,7 +696,7 @@ window.rkApp = function () {
     staples: [],
     moments: [],
     archiveItems: {},
-    lastPrices: {}, // R3: nama ternormalisasi -> harga terakhir (rupiah), dimuat sekali saat load
+    lastPrices: {}, // R3: nama ternormalisasi -> harga terakhir (rupiah), dimuat sekali saat load. R5: nilai jadi objek { price, brand, done_at } supaya petunjuk "terakhir" ikut menampilkan brand.
     priceHistory: [], // RH: riwayat harga per bahan, dikelompokkan per nama ternormalisasi (terbaru dulu)
     historyLoaded: false, // RH: query riwayat sudah selesai (sukses/gagal) — sebelum itu tampilkan "Memuat…"
     historyByList: [], // R41: riwayat harga dikelompokkan PER DAFTAR (satu section per daftar, terbaru dulu)
@@ -1034,29 +1044,74 @@ window.rkApp = function () {
       this.saveCache();
     },
 
+    /* R5: true bila error berarti kolom belum ada di DB (pra-migrasi):
+       PostgREST mengembalikan code 42703 untuk kolom yang tidak ada. */
+    _isMissingColumn(error, col) {
+      if (!error) return false;
+      return error.code === '42703'
+        || (typeof error.message === 'string' && error.message.includes(col));
+    },
+
+    /* R5: simpan brand satu baris (dipanggil saat kolom brand berubah).
+       Optimistis seperti savePrice: tampil dulu, gagal -> kembalikan + toast.
+       Kosong -> NULL (tanpa brand). Brand tetap tersimpan bila centang
+       dibatalkan (toggleItem tidak menyentuh brand, seperti harga). */
+    async saveBrand(it, raw) {
+      const prev = it.brand == null ? '' : it.brand;
+      const next = (raw || '').trim().slice(0, 40);
+      it.brand = next === '' ? null : next;
+      const { error } = await this.sb.from('rk_shop_items').update({ brand: it.brand }).eq('id', it.id);
+      if (error) {
+        it.brand = prev === '' ? null : prev;
+        this.showToast('Gagal menyimpan brand — coba lagi.');
+        return;
+      }
+      this.saveCache();
+    },
+
+    /* R5: saran brand yang pernah dipakai untuk bahan ini (dari riwayat
+       yang sudah dimuat) — untuk datalist kolom brand. */
+    brandSuggestions(name) {
+      const k = rkNormName(name);
+      if (!k) return [];
+      const g = (this.priceHistory || []).find((x) => x.key === k);
+      if (!g) return [];
+      const seen = [];
+      g.entries.forEach((e) => {
+        const b = (e.brand || '').trim();
+        if (b && !seen.includes(b)) seen.push(b);
+      });
+      return seen.slice(0, 5);
+    },
+
     /* R3: muat peta harga terakhir sekali saat load — satu query: item yang
        sudah dibeli + ada harganya, ambil yang terbaru per nama ternormalisasi.
        Pemilihan terbaru dilakukan di JS (bandingkan done_at), jadi tidak
-       bergantung pada urutan server. Gagal (mis. kolom price belum ada) ->
-       petunjuk kosong, aplikasi tetap jalan. */
+       bergantung pada urutan server. R5: ikut memuat brand pembelian
+       terakhir. Gagal (mis. kolom price belum ada) -> petunjuk kosong,
+       aplikasi tetap jalan. Pra-migrasi 003 (kolom brand belum ada):
+       ulangi query tanpa brand — harga terakhir tetap tampil, tanpa brand. */
     async loadLastPrices() {
       try {
-        const { data, error } = await this.sb.from('rk_shop_items')
-          .select('name,price,done_at').eq('household_id', this.householdId)
+        let res = await this.sb.from('rk_shop_items')
+          .select('name,price,brand,done_at').eq('household_id', this.householdId)
           .eq('is_done', true).not('price', 'is', null).order('done_at', { ascending: false });
-        if (error) throw error;
+        if (res.error && this._isMissingColumn(res.error, 'brand')) {
+          res = await this.sb.from('rk_shop_items')
+            .select('name,price,done_at').eq('household_id', this.householdId)
+            .eq('is_done', true).not('price', 'is', null).order('done_at', { ascending: false });
+        }
+        if (res.error) throw res.error;
         const map = {};
-        (data || []).forEach((r) => {
+        (res.data || []).forEach((r) => {
           const k = rkNormName(r.name);
           if (!k || r.price == null) return;
           const prev = map[k];
           if (!prev || String(r.done_at || '') > String(prev.done_at || '')) {
-            map[k] = { price: Number(r.price), done_at: r.done_at || '' };
+            map[k] = { price: Number(r.price), brand: (r.brand || '').trim(), done_at: r.done_at || '' };
           }
         });
-        const flat = {};
-        Object.keys(map).forEach((k) => { flat[k] = map[k].price; });
-        this.lastPrices = flat;
+        this.lastPrices = map;
       } catch (e) {
         this.lastPrices = {};
       }
@@ -1074,10 +1129,18 @@ window.rkApp = function () {
     async loadPriceHistory() {
       this.historyLoaded = false;
       try {
-        const { data, error } = await this.sb.from('rk_shop_items')
-          .select('name,price,done_at,list_id,qty,unit').eq('household_id', this.householdId)
+        let res = await this.sb.from('rk_shop_items')
+          .select('name,price,brand,done_at,list_id,qty,unit').eq('household_id', this.householdId)
           .eq('is_done', true).not('price', 'is', null).order('done_at', { ascending: false }).limit(200);
-        if (error) throw error;
+        if (res.error && this._isMissingColumn(res.error, 'brand')) {
+          /* R5 pra-migrasi 003: kolom brand belum ada — ulangi tanpa brand,
+             riwayat tetap tampil (tanpa brand), bukan empty state. */
+          res = await this.sb.from('rk_shop_items')
+            .select('name,price,done_at,list_id,qty,unit').eq('household_id', this.householdId)
+            .eq('is_done', true).not('price', 'is', null).order('done_at', { ascending: false }).limit(200);
+        }
+        if (res.error) throw res.error;
+        const data = res.data;
         const listById = {};
         (this.lists || []).concat(this.archiveLists || []).forEach((l) => { listById[l.id] = l; });
         const groups = {};
@@ -1089,6 +1152,7 @@ window.rkApp = function () {
           const dateIso = r.done_at || lst.done_at || lst.created_at || '';
           g.entries.push({
             name: (r.name || '').trim(), price: Number(r.price),
+            brand: (r.brand || '').trim(),
             done_at: dateIso, dateLabel: this.fmtDate(dateIso) || '—',
             listName: lst.name || '', listId: r.list_id,
           });
@@ -1128,10 +1192,17 @@ window.rkApp = function () {
           if (!cur || String(dateIso) > String(cur.done_at || '')) {
             sec.itemsByKey[k] = {
               key: k, display: (r.name || '').trim(), qty: r.qty, unit: r.unit || 'bebas',
-              price: Number(r.price), done_at: dateIso,
+              price: Number(r.price), brand: (r.brand || '').trim(), done_at: dateIso,
             };
           }
           if (String(dateIso) > String(sec.dateIso || '')) sec.dateIso = dateIso;
+        });
+        /* R5: harga termurah per nama bahan (lintas semua pembelian) —
+           badge hanya bila bahan itu punya ≥2 pembelian berharga; bila
+           dua entri berbagi harga minimum yang sama, keduanya termurah. */
+        const minByKey = {};
+        Object.values(groups).forEach((g) => {
+          minByKey[g.key] = Math.min.apply(null, g.entries.map((e) => e.price));
         });
         const sections = Object.values(sectionsById).map((sec) => {
           const items = Object.values(sec.itemsByKey).map((it) => {
@@ -1147,7 +1218,8 @@ window.rkApp = function () {
                 else { deltaKind = 'same'; deltaText = '— Sama seperti sebelumnya'; }
               }
             }
-            return { ...it, deltaKind, deltaText };
+            const cheapest = !!g && g.entries.length >= 2 && it.price === minByKey[it.key];
+            return { ...it, deltaKind, deltaText, cheapest };
           });
           items.sort((a, b) => String(b.done_at || '').localeCompare(String(a.done_at || '')));
           const total = items.reduce((s, it) => s + (Number(it.price) || 0), 0);
@@ -1293,9 +1365,10 @@ window.rkApp = function () {
         this.addQty = Number(st.qty_default) || 1;
         parts.push('Bagian ditebak: ' + st.section + ' (dari langganan).');
       }
-      /* R3: petunjuk harga terakhir bahan ini (bila pernah dibeli + ada harga). */
+      /* R3: petunjuk harga terakhir bahan ini (bila pernah dibeli + ada harga).
+         R5: ikut menampilkan brand pembelian terakhir bila ada. */
       const lp = this.lastPrices ? this.lastPrices[rkNormName(this.addName)] : undefined;
-      if (lp != null) parts.push('Terakhir: ' + this.fmtMoney(lp) + '.');
+      if (lp != null) parts.push('Terakhir: ' + (lp.brand ? lp.brand + ' ' : '') + this.fmtMoney(lp.price) + '.');
       this.addGuess = parts.join(' ');
     },
 
