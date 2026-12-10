@@ -47,6 +47,13 @@ Aplikasi operasional rumah tangga Ahmad & Ayu — pendamping DuitKita.
   "＋ Belanja". Umpan Ingat otomatis dari stok (kedaluwarsa ≤7 hari,
   servis ≤14 hari, garansi ≤30 hari) — dihitung saat tampilan dibuka,
   bukan baris tersimpan.
+  F2.1 (penanda kode "F21"): temuan uji live Fase 2 — tombol "🗑 Hapus" di
+  tiap entri Arsip (daftar tanpa bahan ber-harga sebelumnya tidak punya
+  jalur hapus; memakai modal + logika R41); label garansi "Segera
+  berakhir"; judul dialog Selesai memakai snapshot nama daftar (tidak
+  berkedip ke daftar berikutnya); lokasi + satuan stok terbukti benar
+  lewat tes event DOM — temuan live A/B adalah artefak isi-otomasi,
+  bukan bug aplikasi.
 - **Menu** 🍳 — *segera (Fase 3).*
 - **Dokumen** 🗂️ — *segera (Fase 4).*
 - **Ingat** 🔔 — momen keluarga + pengingat; umpan otomatis dari Stok

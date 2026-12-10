@@ -346,6 +346,8 @@
                 </div>
                 <button @click="toggleArchive(al.id)" class="shrink-0 rounded-full bg-slate-100 border border-slate-300 text-xs font-semibold px-3 py-2 min-h-[36px]" x-text="expandedArchive === al.id ? 'Tutup' : 'Lihat'"></button>
                 <button @click="reuseList(al)" class="shrink-0 rounded-full bg-teal-600 text-white text-xs font-semibold px-3 py-2 min-h-[36px]">Pakai lagi</button>
+                <!-- F21: hapus daftar arsip — sebelumnya tidak ada jalur hapus untuk daftar arsip tanpa bahan ber-harga (Riwayat hanya menampilkan section ber-harga). Memakai modal + logika R41 yang sama. -->
+                <button @click="openDeleteArchive(al)" data-f21="delete-archive" class="shrink-0 rounded-full bg-white border border-rose-300 text-rose-700 text-xs font-semibold px-3 py-2 min-h-[36px]">🗑 Hapus</button>
               </div>
               <div x-show="expandedArchive === al.id" class="mt-2 border-t border-slate-100 pt-2">
                 <template x-for="it in archiveItems[al.id] || []" :key="it.id">
@@ -476,7 +478,7 @@
       <div x-show="finishOpen" class="fixed inset-0 z-40 flex items-end sm:items-center justify-center bg-black/40 p-3" @click.self="finishOpen = false">
         <div class="bg-white rounded-2xl w-full max-w-md p-5">
           <h3 class="text-base font-bold">Selesai belanja</h3>
-          <p class="text-sm text-slate-500 mt-1" x-text="'Arsipkan daftar ' + (activeList ? activeList.name : '') + '?'"></p>
+          <p class="text-sm text-slate-500 mt-1" x-text="'Arsipkan daftar ' + finishListName + '?'"></p>
           <label class="block text-xs font-semibold text-slate-600 mt-4 mb-1" for="rk-total">Total belanja (opsional, rupiah)</label>
           <input id="rk-total" type="number" x-model="finishTotal" min="0" step="500" placeholder="mis. 185000"
                  class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500">
@@ -523,16 +525,18 @@
       <!-- R41: Modal hapus satu section riwayat (daftar arsip) — mengikuti pola
            modal hapus R1 (dibungkus x-if supaya tidak ada dereferensi null
            saat tersembunyi). Menghapus section = menghapus daftar arsip itu
-           beserta isinya (FK cascade), jadi hilang juga dari Arsip. -->
+           beserta isinya (FK cascade), jadi hilang juga dari Arsip.
+           F21: modal yang sama dipakai dari tampilan Arsip (tombol "🗑 Hapus"
+           per entri) — judul + teks menyesuaikan lewat deleteHistoryFrom. -->
       <template x-if="deleteHistoryOpen && deleteHistoryTarget">
       <div class="fixed inset-0 z-40 flex items-end sm:items-center justify-center bg-black/40 p-3" @click.self="deleteHistoryOpen = false" data-r41="delete-history-modal">
         <div class="bg-white rounded-2xl w-full max-w-md p-5">
-          <h3 class="text-base font-bold">Hapus riwayat</h3>
-          <p class="text-sm text-slate-600 mt-2" x-text="'Hapus riwayat &quot;' + deleteHistoryTarget.listName + '&quot; beserta ' + deleteHistoryCount + ' bahan?'"></p>
-          <p class="text-xs text-slate-500 mt-1">Daftar ini juga hilang dari Arsip. Tindakan ini tidak bisa dibatalkan.</p>
+          <h3 class="text-base font-bold" x-text="deleteHistoryFrom === 'archive' ? 'Hapus arsip' : 'Hapus riwayat'">Hapus riwayat</h3>
+          <p class="text-sm text-slate-600 mt-2" x-text="'Hapus ' + (deleteHistoryFrom === 'archive' ? 'arsip' : 'riwayat') + ' &quot;' + deleteHistoryTarget.listName + '&quot; beserta ' + deleteHistoryCount + ' bahan?'"></p>
+          <p class="text-xs text-slate-500 mt-1" x-text="deleteHistoryFrom === 'archive' ? 'Daftar ini juga hilang dari Riwayat. Tindakan ini tidak bisa dibatalkan.' : 'Daftar ini juga hilang dari Arsip. Tindakan ini tidak bisa dibatalkan.'">Daftar ini juga hilang dari Arsip. Tindakan ini tidak bisa dibatalkan.</p>
           <div class="flex gap-2 mt-4">
             <button @click="deleteHistoryOpen = false" class="flex-1 rounded-xl bg-slate-200 text-slate-700 font-semibold text-sm py-2.5 min-h-[44px]">Batal</button>
-            <button @click="confirmDeleteHistory()" class="flex-1 rounded-xl bg-rose-600 text-white font-semibold text-sm py-2.5 min-h-[44px]">Hapus riwayat</button>
+            <button @click="confirmDeleteHistory()" class="flex-1 rounded-xl bg-rose-600 text-white font-semibold text-sm py-2.5 min-h-[44px]" x-text="deleteHistoryFrom === 'archive' ? 'Hapus arsip' : 'Hapus riwayat'">Hapus riwayat</button>
           </div>
         </div>
       </div>
@@ -1004,6 +1008,7 @@ window.rkApp = function () {
     showOlderMonths: false, // R61: lipatan bulan-bulan lama di ringkasan (default tertutup; direset tiap buka riwayat)
     deleteHistoryOpen: false, // R41: modal hapus satu section riwayat (daftar arsip)
     deleteHistoryTarget: null, // R41: section yang akan dihapus { listId, listName, itemCount }
+    deleteHistoryFrom: 'history', // F21: 'history' | 'archive' — dari mana modal hapus dibuka (judul + teks menyesuaikan)
     deleteHistoryCount: 0, // R41: jumlah bahan di section yang akan dihapus
     listsLoading: true, // RH: daftar masih dimuat — empty state "Belum ada daftar" hanya bila ini false DAN lists kosong
     itemsLoading: true, // RH: isi daftar aktif masih dimuat — hitungan/empty state isi hanya bila ini false
@@ -1019,7 +1024,7 @@ window.rkApp = function () {
     addName: '', addQty: 1, addUnit: 'bebas', addSection: 'Lainnya', addNote: '', addGuess: '', showAddDetail: false,
     stapleName: '', stapleQty: 1, stapleUnit: 'bebas', stapleSection: 'Lainnya',
     expandedArchive: null,
-    finishOpen: false, finishTotal: '', finishDone: false, finishText: '', copied: false,
+    finishOpen: false, finishListName: '', finishTotal: '', finishDone: false, finishText: '', copied: false,
     deleteListOpen: false, deleteListTarget: null, deleteListCount: 0,
 
     /* ---------- ui ingat ---------- */
@@ -1086,7 +1091,7 @@ window.rkApp = function () {
       this.stockLoading = true; this.stockReady = false; this.stockMissing = false;
       this.stockSegment = 'dapur'; this.showPantryDone = false;
       this.priceHistory = []; this.historyLoaded = false; this.listsLoading = true; this.itemsLoading = true;
-      this.historyByList = []; this.deleteHistoryOpen = false; this.deleteHistoryTarget = null; this.deleteHistoryCount = 0;
+      this.historyByList = []; this.deleteHistoryOpen = false; this.deleteHistoryTarget = null; this.deleteHistoryCount = 0; this.deleteHistoryFrom = 'history';
       this.monthlySummary = []; this.topItems = []; this.showOlderMonths = false;
       this.activeListId = null; this.tab = 'belanja'; this.shopView = 'list'; this.ingatView = 'attention';
       this.email = ''; this.password = '';
@@ -1611,11 +1616,25 @@ window.rkApp = function () {
        data yang sama, jadi section hilang dari keduanya. Daftar aktif
        TIDAK bisa dihapus dari sini — tombol hapus hanya tampil untuk
        section status done, dan penjaga di sini menolak yang lain. */
-    openDeleteHistory(sec) {
+    openDeleteHistory(sec, from) {
       if (!sec || sec.status !== 'done') return;
       this.deleteHistoryTarget = sec;
       this.deleteHistoryCount = sec.itemCount || (sec.items || []).length;
+      this.deleteHistoryFrom = from || 'history'; // F21: 'archive' bila dibuka dari Arsip
       this.deleteHistoryOpen = true;
+    },
+
+    /* F21: hapus daftar arsip dari tampilan Arsip — sebelumnya tidak ada
+       jalur hapus untuk daftar arsip tanpa bahan ber-harga (Riwayat hanya
+       menampilkan section ber-harga). Memakai modal + logika R41 yang sama;
+       hitungan bahan dimuat dulu bila detail arsip belum pernah dibuka. */
+    async openDeleteArchive(al) {
+      if (!al) return;
+      if (!this.archiveItems[al.id]) {
+        const { data, error } = await this.sb.from('rk_shop_items').select('*').eq('list_id', al.id).order('created_at');
+        if (!error) this.archiveItems[al.id] = data || [];
+      }
+      this.openDeleteHistory({ listId: al.id, listName: al.name, itemCount: (this.archiveItems[al.id] || []).length, status: 'done' }, 'archive');
     },
 
     async confirmDeleteHistory() {
@@ -1780,12 +1799,14 @@ window.rkApp = function () {
     },
 
     /* F2: status garansi barang — berakhir ≤30 hari masuk umpan Ingat
-       (dokumen seksi 7). Lencana singkat; tanggal lengkap ada di baris. */
+       (dokumen seksi 7). Lencana singkat; tanggal lengkap ada di baris.
+       F21: label "Segera berakhir" (bukan "Garansi ≤ 30 hari") supaya
+       konsisten dengan lencana lain ("Segera · 2 hari"). */
     warrantyStatus(it) {
       if (!it.warranty_until) return { key: 'none', label: 'Tanpa garansi' };
       const d = this.daysToDate(it.warranty_until);
       if (d < 0) return { key: 'expired', label: 'Garansi berakhir' };
-      if (d <= 30) return { key: 'soon', label: 'Garansi ≤ 30 hari' };
+      if (d <= 30) return { key: 'soon', label: 'Segera berakhir' };
       return { key: 'ok', label: 'Garansi aktif' };
     },
     warrantyBadgeClass(it) {
@@ -2346,6 +2367,11 @@ window.rkApp = function () {
     /* ================= belanja: selesai & arsip ================= */
     openFinish() {
       this.finishOpen = true;
+      /* F21: simpan nama daftar saat dialog dibuka — judul memakai snapshot
+         ini, bukan activeList yang reaktif (daftar aktif berganti saat
+         pengarsipan, jadi judul sempat berkedip menampilkan daftar
+         berikutnya). */
+      this.finishListName = this.activeList ? this.activeList.name : '';
       /* R3: total terisi otomatis dari harga bahan yang sudah dicentang —
          tetap bisa diubah manual (total belanja ≠ selalu satu transaksi
          bersih — ada parkir, ada jajan di jalan). Tanpa harga sama sekali,
