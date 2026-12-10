@@ -23,6 +23,9 @@ Aplikasi operasional rumah tangga Ahmad & Ayu — pendamping DuitKita.
   R5.1 (penanda kode "R51"): petunjuk "terakhir" langsung update tanpa
   reload — setelah simpan harga/brand, centang/batalkan, hapus bahan,
   selesai belanja, atau hapus daftar, petunjuk dimuat ulang dari DB.
+  R5.2 (penanda kode "R52"): baris bahan yang sudah dibeli jadi dua
+  baris (centang + nama + hapus; Harga + brand) dan tombol "+ Langganan"
+  pindah ke baris sendiri — kolom brand tidak lagi kejepit tombol.
 - **Menu** 🍳 — *segera (Fase 3).*
 - **Stok** 📦 — *segera (Fase 2).*
 - **Dokumen** 🗂️ — *segera (Fase 4).*
