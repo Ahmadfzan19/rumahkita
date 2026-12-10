@@ -26,23 +26,23 @@
   input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
 </style>
 </head>
-<body class="bg-slate-100 text-slate-800 min-h-screen" x-data="rkApp()" x-init="init()" x-cloak>
+<body class="bg-[#FDF8EE] text-slate-800 min-h-screen" x-data="rkApp()" x-init="init()" x-cloak>
 
 <!-- ======================= HEADER ======================= -->
-<header x-show="view === 'app'" class="sticky top-0 z-30 bg-teal-700 text-white shadow">
+<header x-show="view === 'app'" class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-amber-100 shadow-sm">
   <div class="max-w-xl mx-auto px-3 py-2.5 flex items-center gap-2">
     <div class="flex items-center gap-2 min-w-0">
       <span class="text-2xl leading-none" aria-hidden="true">🏠</span>
       <div class="min-w-0">
-        <div class="font-bold text-base leading-tight truncate">RumahKita <span class="text-amber-300 text-xs font-semibold align-middle">• Fase 1</span></div>
-        <div class="text-xs text-teal-100 leading-tight truncate" x-text="myName ? ('Halo, ' + myName + ' 👋') : 'Rumah Ahmad &amp; Ayu'"></div>
+        <div class="font-bold text-base leading-tight truncate text-teal-800">RumahKita <span class="text-amber-600 text-xs font-semibold align-middle">• Fase 1</span></div>
+        <div class="text-xs text-slate-500 leading-tight truncate" x-text="myName ? ('Halo, ' + myName + ' 👋') : 'Rumah Ahmad &amp; Ayu'"></div>
       </div>
     </div>
     <div class="flex-1"></div>
     <a href="https://duitkita.my.id" target="_blank" rel="noopener"
        class="shrink-0 inline-flex items-center gap-1 rounded-full bg-amber-500 hover:bg-amber-400 text-white text-xs font-semibold px-3 py-2 min-h-[36px]"
        title="Buka DuitKita (aplikasi uang)">💰 DuitKita</a>
-    <button @click="logout()" class="shrink-0 rounded-full bg-teal-800 hover:bg-teal-900 text-white text-xs px-3 py-2 min-h-[36px]" title="Keluar">Keluar</button>
+    <button @click="logout()" class="shrink-0 text-slate-400 hover:text-slate-600 text-xs font-semibold px-2 py-2 min-h-[36px]" title="Keluar">Keluar</button>
   </div>
 </header>
 
@@ -128,7 +128,7 @@
           <button @click="showNewList = !showNewList"
                   class="shrink-0 rounded-full px-3 py-2 text-xs font-semibold border border-dashed border-teal-600 text-teal-700 bg-teal-50 min-h-[36px]">+ Daftar baru</button>
         </div>
-        <div x-show="showNewList" class="mt-2 bg-white rounded-2xl border border-slate-200 p-3 flex gap-2">
+        <div x-show="showNewList" class="mt-2 bg-white rounded-2xl border border-slate-200 shadow-sm p-3 flex gap-2">
           <input type="text" x-model="newListName" placeholder="Nama daftar, mis. Pasar — Sabtu" maxlength="60"
                  class="flex-1 min-w-0 rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500">
           <button @click="createList()" :disabled="!newListName.trim()"
@@ -140,7 +140,7 @@
             <!-- Kepala daftar -->
             <div class="mt-3 flex items-start gap-2">
               <div class="min-w-0 flex-1">
-                <h2 class="text-base font-bold truncate" x-text="activeList.name"></h2>
+                <h2 class="text-lg font-bold truncate" x-text="activeList.name"></h2>
                 <p class="text-xs text-slate-500" x-text="doneCount() + ' dari ' + items.length + ' terbeli' + (activeList.is_primary ? ' • Daftar utama' : '')"></p>
               </div>
               <button x-show="!activeList.is_primary" @click="setPrimary(activeList)"
@@ -152,14 +152,16 @@
             <!-- Item belum dibeli, dikelompokkan per bagian toko -->
             <template x-for="sec in SECTIONS" :key="sec">
               <div x-show="itemsBySection(sec, false).length > 0" class="mt-3">
-                <h3 class="text-xs font-bold text-slate-500 uppercase tracking-wide mb-1" x-text="sec"></h3>
-                <div class="bg-white rounded-2xl border border-slate-200 divide-y divide-slate-100 overflow-hidden">
+                <h3 class="text-sm font-semibold text-amber-800 mb-1" x-text="SECTION_LABEL[sec] || sec"></h3>
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-sm divide-y divide-slate-100 overflow-hidden">
                   <template x-for="it in itemsBySection(sec, false)" :key="it.id">
                     <div class="flex items-center gap-2 px-3 py-2">
                       <button @click="toggleItem(it)" :aria-label="'Tandai terbeli: ' + it.name"
-                              class="shrink-0 w-11 h-11 rounded-full border-2 border-slate-300 bg-white text-transparent flex items-center justify-center text-lg">✓</button>
+                              class="shrink-0 w-11 h-11 flex items-center justify-center">
+                        <span class="w-9 h-9 rounded-full border-2 border-amber-300 bg-white text-transparent flex items-center justify-center text-lg">✓</span>
+                      </button>
                       <div class="min-w-0 flex-1">
-                        <div class="text-sm font-semibold truncate" x-text="it.name"></div>
+                        <div class="text-sm font-medium truncate" x-text="it.name"></div>
                         <div class="text-xs text-slate-500 truncate">
                           <span x-text="fmtQty(it)"></span>
                           <span x-show="it.note" x-text="' • ' + it.note"></span>
@@ -176,14 +178,16 @@
 
             <!-- Sudah dibeli -->
             <div x-show="itemsBySection(null, true).length > 0" class="mt-4">
-              <h3 class="text-xs font-bold text-slate-500 uppercase tracking-wide mb-1">Sudah dibeli</h3>
-              <div class="bg-white rounded-2xl border border-slate-200 divide-y divide-slate-100 overflow-hidden">
+              <h3 class="text-sm font-semibold text-teal-700 mb-1">✅ Sudah dibeli</h3>
+              <div class="bg-white rounded-2xl border border-slate-200 shadow-sm divide-y divide-slate-100 overflow-hidden">
                 <template x-for="it in itemsBySection(null, true)" :key="it.id">
                   <div class="flex items-center gap-2 px-3 py-2">
                     <button @click="toggleItem(it)" :aria-label="'Batalkan terbeli: ' + it.name"
-                            class="shrink-0 w-11 h-11 rounded-full border-2 border-teal-600 bg-teal-600 text-white flex items-center justify-center text-lg">✓</button>
+                            class="shrink-0 w-11 h-11 flex items-center justify-center">
+                      <span class="w-9 h-9 rounded-full border-2 border-teal-600 bg-teal-600 text-white flex items-center justify-center text-lg">✓</span>
+                    </button>
                     <div class="min-w-0 flex-1">
-                      <div class="text-sm font-semibold truncate line-through text-slate-400" x-text="it.name"></div>
+                      <div class="text-sm font-medium truncate line-through text-slate-400" x-text="it.name"></div>
                       <div class="text-xs text-slate-400 truncate">
                         <span x-text="fmtQty(it)"></span>
                         <span x-show="it.done_by_name" x-text="' • dibeli oleh ' + it.done_by_name"></span>
@@ -199,40 +203,46 @@
 
             <p x-show="items.length === 0" class="text-sm text-slate-500 text-center py-6">Daftar ini masih kosong. Tambah bahan di bawah, atau isi dari langganan.</p>
 
-            <!-- Tambah cepat -->
-            <div class="mt-4 bg-white rounded-2xl border border-slate-200 p-3">
-              <div class="text-xs font-bold text-slate-500 uppercase tracking-wide mb-2">Tambah bahan</div>
-              <input type="text" x-model="addName" @input="onAddNameInput()" placeholder="Nama bahan, mis. Beras" maxlength="80"
-                     class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm mb-2 focus:outline-none focus:ring-2 focus:ring-teal-500">
+            <!-- Tambah cepat: satu baris, detail menyusul -->
+            <div class="mt-4 bg-white rounded-2xl border border-slate-200 shadow-sm p-3">
+              <div class="text-sm font-semibold text-amber-800 mb-2">🛒 Tambah bahan</div>
               <div class="flex gap-2">
+                <input type="text" x-model="addName" @input="onAddNameInput()" @keydown.enter="addItem()" placeholder="Nama bahan, mis. Beras" maxlength="80"
+                       class="flex-1 min-w-0 rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500">
                 <input type="number" x-model.number="addQty" min="0.1" step="0.1" aria-label="Jumlah"
-                       class="w-20 rounded-xl border border-slate-300 px-2 py-2.5 text-sm text-center focus:outline-none focus:ring-2 focus:ring-teal-500">
-                <select x-model="addUnit" aria-label="Satuan" class="rounded-xl border border-slate-300 px-2 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-teal-500">
-                  <template x-for="u in UNITS" :key="u"><option :value="u" x-text="u"></option></template>
-                </select>
-                <select x-model="addSection" aria-label="Bagian toko" class="flex-1 min-w-0 rounded-xl border border-slate-300 px-2 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-teal-500">
-                  <template x-for="s in SECTIONS" :key="s"><option :value="s" x-text="s"></option></template>
-                </select>
+                       class="w-16 rounded-xl border border-slate-300 px-2 py-2.5 text-sm text-center focus:outline-none focus:ring-2 focus:ring-teal-500">
                 <button @click="addItem()" :disabled="!addName.trim()"
                         class="rounded-xl bg-teal-600 disabled:opacity-50 text-white font-bold text-base px-4 min-h-[44px] min-w-[48px]">＋</button>
               </div>
-              <input type="text" x-model="addNote" placeholder="Catatan (opsional, mis. yang murah aja)" maxlength="80"
-                     class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm mt-2 focus:outline-none focus:ring-2 focus:ring-teal-500">
+              <button @click="showAddDetail = !showAddDetail" class="text-xs text-slate-500 hover:text-teal-700 font-semibold mt-2 min-h-[28px]"
+                      x-text="showAddDetail ? '▾ Tutup detail' : '⚙️ Detail: satuan, bagian &amp; catatan'"></button>
+              <div x-show="showAddDetail">
+                <div class="flex gap-2 mt-1">
+                  <select x-model="addUnit" aria-label="Satuan" class="rounded-xl border border-slate-300 px-2 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-teal-500">
+                    <template x-for="u in UNITS" :key="u"><option :value="u" x-text="u"></option></template>
+                  </select>
+                  <select x-model="addSection" aria-label="Bagian toko" class="flex-1 min-w-0 rounded-xl border border-slate-300 px-2 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-teal-500">
+                    <template x-for="s in SECTIONS" :key="s"><option :value="s" x-text="SECTION_LABEL[s] || s"></option></template>
+                  </select>
+                </div>
+                <input type="text" x-model="addNote" placeholder="Catatan (opsional, mis. yang murah aja)" maxlength="80"
+                       class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm mt-2 focus:outline-none focus:ring-2 focus:ring-teal-500">
+              </div>
               <p x-show="addGuess" class="text-xs text-teal-700 mt-2" x-text="addGuess"></p>
             </div>
 
-            <!-- Aksi daftar -->
-            <div class="mt-3 grid grid-cols-3 gap-2">
-              <button @click="shopView = 'staples'" class="rounded-xl bg-white border border-slate-300 text-sm font-semibold py-2.5 min-h-[44px]">🔖 Langganan</button>
-              <button @click="shopView = 'archive'" class="rounded-xl bg-white border border-slate-300 text-sm font-semibold py-2.5 min-h-[44px]">🗄 Arsip</button>
-              <button @click="openFinish()" :disabled="items.length === 0"
-                      class="rounded-xl bg-teal-600 disabled:opacity-50 text-white text-sm font-semibold py-2.5 min-h-[44px]">✅ Selesai belanja</button>
+            <!-- Aksi daftar: selesai jadi aksi utama -->
+            <button @click="openFinish()" :disabled="items.length === 0"
+                    class="mt-3 w-full rounded-2xl bg-teal-600 disabled:opacity-50 text-white text-sm font-semibold py-3 min-h-[48px] shadow-sm">✅ Selesai belanja</button>
+            <div class="mt-2 flex gap-2">
+              <button @click="shopView = 'staples'" class="flex-1 rounded-full bg-white border border-amber-200 text-amber-800 text-xs font-semibold py-2 min-h-[40px]">🔖 Langganan</button>
+              <button @click="shopView = 'archive'" class="flex-1 rounded-full bg-white border border-amber-200 text-amber-800 text-xs font-semibold py-2 min-h-[40px]">🗄 Arsip</button>
             </div>
             <p x-show="rtStatus === 'error'" class="text-xs text-rose-600 mt-2">⚠ Koneksi realtime putus — daftar terakhir tetap terbaca. Perubahan akan dikirim ulang saat koneksi kembali.</p>
             <p x-show="offline" class="text-xs text-amber-700 mt-2">⚠ Kamu sedang offline — menampilkan data terakhir yang tersimpan di HP ini.</p>
           </div>
         </template>
-        <div x-show="!activeList && lists.length === 0" class="mt-6 bg-white rounded-2xl border border-slate-200 p-5 text-center">
+        <div x-show="!activeList && lists.length === 0" class="mt-6 bg-white rounded-2xl border border-slate-200 shadow-sm p-5 text-center">
           <div class="text-4xl mb-2" aria-hidden="true">🛒</div>
           <p class="text-sm font-semibold">Belum ada daftar belanja</p>
           <p class="text-xs text-slate-500 mt-1">Buat daftar pertama kamu di atas — mis. "Pasar — Sabtu".</p>
@@ -249,8 +259,8 @@
         <button @click="fillFromStaples()" :disabled="!activeList || staples.length === 0"
                 class="mt-3 w-full rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-white font-semibold text-sm py-3 min-h-[44px]"
                 x-text="activeList ? 'Isi daftar ' + activeList.name + ' dari langganan' : 'Pilih daftar dulu di layar Belanja'"></button>
-        <div class="mt-3 bg-white rounded-2xl border border-slate-200 p-3">
-          <div class="text-xs font-bold text-slate-500 uppercase tracking-wide mb-2">Tambah langganan</div>
+        <div class="mt-3 bg-white rounded-2xl border border-slate-200 shadow-sm p-3">
+          <div class="text-sm font-semibold text-amber-800 mb-2">🔖 Tambah langganan</div>
           <div class="flex gap-2">
             <input type="text" x-model="stapleName" placeholder="Nama bahan, mis. Telur" maxlength="80"
                    class="flex-1 min-w-0 rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500">
@@ -265,11 +275,11 @@
             <template x-for="s in SECTIONS" :key="s"><option :value="s" x-text="s"></option></template>
           </select>
         </div>
-        <div class="mt-3 bg-white rounded-2xl border border-slate-200 divide-y divide-slate-100 overflow-hidden">
+        <div class="mt-3 bg-white rounded-2xl border border-slate-200 shadow-sm divide-y divide-slate-100 overflow-hidden">
           <template x-for="st in staples" :key="st.id">
             <div class="flex items-center gap-2 px-3 py-2.5">
               <div class="min-w-0 flex-1">
-                <div class="text-sm font-semibold truncate" x-text="st.name"></div>
+                <div class="text-sm font-medium truncate" x-text="st.name"></div>
                 <div class="text-xs text-slate-500" x-text="fmtQty(st) + ' • ' + st.section"></div>
               </div>
               <button @click="deleteStaple(st)" class="shrink-0 text-slate-400 hover:text-rose-600 text-lg px-2 min-h-[44px] min-w-[44px]" :aria-label="'Hapus langganan ' + st.name">✕</button>
@@ -288,10 +298,10 @@
         <p class="text-xs text-slate-500 mt-1">Daftar yang sudah selesai — lihat saja, atau pakai lagi sebagai templat.</p>
         <div class="mt-3 space-y-2">
           <template x-for="al in archiveLists" :key="al.id">
-            <div class="bg-white rounded-2xl border border-slate-200 p-3">
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-3">
               <div class="flex items-center gap-2">
                 <div class="min-w-0 flex-1">
-                  <div class="text-sm font-semibold truncate" x-text="al.name"></div>
+                  <div class="text-sm font-medium truncate" x-text="al.name"></div>
                   <div class="text-xs text-slate-500" x-text="'Selesai ' + fmtDate(al.done_at)"></div>
                 </div>
                 <button @click="toggleArchive(al.id)" class="shrink-0 rounded-full bg-slate-100 border border-slate-300 text-xs font-semibold px-3 py-2 min-h-[36px]" x-text="expandedArchive === al.id ? 'Tutup' : 'Lihat'"></button>
@@ -308,7 +318,7 @@
               </div>
             </div>
           </template>
-          <p x-show="archiveLists.length === 0" class="text-sm text-slate-500 text-center py-6 bg-white rounded-2xl border border-slate-200">Belum ada daftar yang selesai.</p>
+          <p x-show="archiveLists.length === 0" class="text-sm text-slate-500 text-center py-6 bg-white rounded-2xl border border-slate-200 shadow-sm">Belum ada daftar yang selesai.</p>
         </div>
       </div>
 
@@ -361,7 +371,7 @@
 
     <!-- ============ TAB: SEGERA (Stok / Menu / Dokumen) ============ -->
     <section x-show="tab === 'stok' || tab === 'menu' || tab === 'dokumen'" class="mt-3">
-      <div class="bg-white rounded-2xl border border-slate-200 p-6 text-center">
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 text-center">
         <div class="text-5xl mb-3" aria-hidden="true" x-text="tab === 'stok' ? '📦' : tab === 'menu' ? '🍳' : '🗂️'"></div>
         <span class="inline-block rounded-full bg-amber-100 border border-amber-300 text-amber-800 text-xs font-bold px-3 py-1"
               x-text="tab === 'stok' ? 'Segera — Fase 2' : tab === 'menu' ? 'Segera — Fase 3' : 'Segera — Fase 4'"></span>
@@ -385,15 +395,15 @@
         <div x-show="ingatView === 'attention'">
           <template x-for="grp in attentionGroups()" :key="grp.key">
             <div x-show="grp.items.length > 0" class="mt-3">
-              <h3 class="text-xs font-bold uppercase tracking-wide mb-1"
+              <h3 class="text-sm font-semibold mb-1"
                   :class="grp.key === 'overdue' ? 'text-rose-600' : grp.key === 'week' ? 'text-amber-700' : 'text-slate-500'"
                   x-text="grp.label"></h3>
-              <div class="bg-white rounded-2xl border border-slate-200 divide-y divide-slate-100 overflow-hidden">
+              <div class="bg-white rounded-2xl border border-slate-200 shadow-sm divide-y divide-slate-100 overflow-hidden">
                 <template x-for="m in grp.items" :key="m.id">
                   <button @click="openMomentDetail(m)" class="w-full text-left flex items-center gap-3 px-3 py-3 min-h-[56px]">
                     <span class="text-2xl shrink-0" aria-hidden="true" x-text="KIND_ICON[m.kind] || '⭐'"></span>
                     <span class="min-w-0 flex-1">
-                      <span class="block text-sm font-semibold truncate" x-text="m.title"></span>
+                      <span class="block text-sm font-medium truncate" x-text="m.title"></span>
                       <span class="block text-xs text-slate-500 truncate" x-text="fmtMomentLine(m)"></span>
                     </span>
                     <span class="shrink-0 text-xs font-bold rounded-full px-2.5 py-1"
@@ -404,19 +414,19 @@
               </div>
             </div>
           </template>
-          <p x-show="attentionCount() === 0 && moments.length > 0" class="text-sm text-slate-500 text-center py-6 bg-white rounded-2xl border border-slate-200 mt-3">Tidak ada yang perlu perhatian minggu ini. 🎉</p>
-          <p x-show="moments.length === 0" class="text-sm text-slate-500 text-center py-6 bg-white rounded-2xl border border-slate-200 mt-3">Belum ada momen. Tambah ulang tahun, hari jadi, atau acara keluarga — biar tidak ada yang terlewat.</p>
+          <p x-show="attentionCount() === 0 && moments.length > 0" class="text-sm text-slate-500 text-center py-6 bg-white rounded-2xl border border-slate-200 shadow-sm mt-3">Tidak ada yang perlu perhatian minggu ini. 🎉</p>
+          <p x-show="moments.length === 0" class="text-sm text-slate-500 text-center py-6 bg-white rounded-2xl border border-slate-200 shadow-sm mt-3">Belum ada momen. Tambah ulang tahun, hari jadi, atau acara keluarga — biar tidak ada yang terlewat.</p>
           <p class="text-xs text-slate-400 mt-3">Umpan otomatis dari Stok &amp; Dokumen menyala di Fase 2 &amp; 4 — untuk sekarang momen diisi manual.</p>
         </div>
 
         <!-- Kelola momen -->
         <div x-show="ingatView === 'moments'">
-          <div class="mt-3 bg-white rounded-2xl border border-slate-200 divide-y divide-slate-100 overflow-hidden">
+          <div class="mt-3 bg-white rounded-2xl border border-slate-200 shadow-sm divide-y divide-slate-100 overflow-hidden">
             <template x-for="m in momentsSorted()" :key="m.id">
               <div class="flex items-center gap-2 px-3 py-2.5">
                 <span class="text-2xl shrink-0" aria-hidden="true" x-text="KIND_ICON[m.kind] || '⭐'"></span>
                 <button @click="openMomentDetail(m)" class="min-w-0 flex-1 text-left">
-                  <span class="block text-sm font-semibold truncate" x-text="m.title"></span>
+                  <span class="block text-sm font-medium truncate" x-text="m.title"></span>
                   <span class="block text-xs text-slate-500 truncate" x-text="fmtMomentLine(m)"></span>
                 </button>
                 <button @click="openMomentForm(m)" class="shrink-0 text-slate-500 text-xs font-semibold px-2 min-h-[44px]">Ubah</button>
@@ -430,7 +440,7 @@
       </div>
 
       <!-- Form momen -->
-      <div x-show="ingatView === 'form'" class="mt-3 bg-white rounded-2xl border border-slate-200 p-4">
+      <div x-show="ingatView === 'form'" class="mt-3 bg-white rounded-2xl border border-slate-200 shadow-sm p-4">
         <h3 class="text-base font-bold" x-text="editingMomentId ? 'Ubah momen' : 'Momen baru'"></h3>
         <label class="block text-xs font-semibold text-slate-600 mt-3 mb-1">Judul</label>
         <input type="text" x-model="mTitle" placeholder="mis. Ulang tahun Ayu" maxlength="80"
@@ -468,13 +478,13 @@
 
       <!-- Detail momen -->
       <template x-if="ingatView === 'detail' && selectedMoment">
-      <div class="mt-3 bg-white rounded-2xl border border-slate-200 p-5 text-center">
+      <div class="mt-3 bg-white rounded-2xl border border-slate-200 shadow-sm p-5 text-center">
         <div class="text-5xl mb-2" aria-hidden="true" x-text="KIND_ICON[selectedMoment.kind] || '⭐'"></div>
         <h3 class="text-lg font-bold" x-text="selectedMoment.title"></h3>
         <p class="text-2xl font-bold text-teal-700 mt-2" x-text="countdownText(selectedMoment)"></p>
         <p class="text-sm text-slate-500" x-text="fmtMomentLine(selectedMoment)"></p>
         <div x-show="selectedMoment.gift_notes" class="mt-4 text-left rounded-2xl bg-amber-50 border border-amber-200 p-3">
-          <div class="text-xs font-bold text-amber-800 uppercase tracking-wide">Ide kado / catatan</div>
+          <div class="text-xs font-semibold text-amber-800">Ide kado / catatan</div>
           <p class="text-sm text-slate-700 mt-1" x-text="selectedMoment.gift_notes"></p>
         </div>
         <div class="flex gap-2 mt-5">
@@ -486,7 +496,7 @@
       </template>
     </section>
 
-    <p class="text-xs text-slate-400 text-center mt-8">RumahKita Fase 1 • Data tersimpan di proyek Supabase yang sama dengan DuitKita • Hanya Ahmad &amp; Ayu</p>
+    <p class="text-xs text-slate-400 text-center mt-8">RumahKita • Fase 1 — buat Ahmad &amp; Ayu</p>
   </div>
 
   <!-- ======================= NAV BAWAH ======================= -->
@@ -500,7 +510,7 @@
           <span x-show="t.id === 'ingat' && attentionCount() > 0"
                 class="absolute top-1 right-1/2 translate-x-4 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-xs font-bold flex items-center justify-center"
                 x-text="attentionCount()"></span>
-          <span x-show="t.soon" class="absolute top-1 right-1/2 translate-x-5 rounded-full bg-amber-100 border border-amber-300 text-amber-800 text-xs font-bold px-1.5 leading-[16px]">segera</span>
+          <span class="w-1.5 h-1.5 rounded-full" :class="t.soon ? 'bg-amber-400' : 'bg-transparent'" :aria-label="t.soon ? 'segera' : ''"></span>
         </button>
       </template>
     </div>
@@ -521,6 +531,16 @@
 const RK_SUPABASE_URL = 'https://uliicezzhskilbodlqlk.supabase.co';
 const RK_SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVsaWljZXp6aHNraWxib2RscWxrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU5MzI5OTIsImV4cCI6MjExMTUwODk5Mn0.QwOjVwpeqiaisVAPU26EmgvMSRo8ETnyZFj1WkQwW80';
 const RK_SECTIONS = ['Sayur & Buah', 'Daging & Protein', 'Sembako', 'Bumbu', 'Susu & Olahan', 'Kebersihan', 'Lainnya'];
+/* R2: label bagian yang ramah — emoji + kalimat biasa, bukan ALL-CAPS abu-abu. */
+const RK_SECTION_LABEL = {
+  'Sayur & Buah': '🥬 Sayur & Buah',
+  'Daging & Protein': '🍗 Daging & Protein',
+  'Sembako': '🍚 Sembako',
+  'Bumbu': '🌶️ Bumbu',
+  'Susu & Olahan': '🥛 Susu & Olahan',
+  'Kebersihan': '🧹 Kebersihan',
+  'Lainnya': '📦 Lainnya',
+};
 const RK_UNITS = ['kg', 'gram', 'liter', 'bungkus', 'ikat', 'butir', 'bebas'];
 const RK_TABS = [
   { id: 'belanja', label: 'Belanja', icon: '🛒', soon: false },
@@ -541,6 +561,7 @@ window.rkApp = function () {
   return {
     /* ---------- konstanta template ---------- */
     SECTIONS: RK_SECTIONS,
+    SECTION_LABEL: RK_SECTION_LABEL,
     UNITS: RK_UNITS,
     TABS: RK_TABS,
     KIND_ICON: RK_KIND_ICON,
@@ -579,7 +600,7 @@ window.rkApp = function () {
     shopView: 'list', // list | staples | archive
     showNewList: false,
     newListName: '',
-    addName: '', addQty: 1, addUnit: 'bebas', addSection: 'Lainnya', addNote: '', addGuess: '',
+    addName: '', addQty: 1, addUnit: 'bebas', addSection: 'Lainnya', addNote: '', addGuess: '', showAddDetail: false,
     stapleName: '', stapleQty: 1, stapleUnit: 'bebas', stapleSection: 'Lainnya',
     expandedArchive: null,
     finishOpen: false, finishTotal: '', finishDone: false, finishText: '', copied: false,

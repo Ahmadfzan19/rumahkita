@@ -4,6 +4,7 @@ Aplikasi operasional rumah tangga Ahmad & Ayu — pendamping DuitKita.
 **DuitKita = uang. RumahKita = rumah. Dua aplikasi, satu akun.**
 
 - **Belanja** 🛒 — daftar belanja bersama (real-time), Langganan, arsip, hapus daftar.
+  Tampilan R2: latar hangat, tambah cepat satu baris, label bagian ber-emoji.
 - **Menu** 🍳 — *segera (Fase 3).*
 - **Stok** 📦 — *segera (Fase 2).*
 - **Dokumen** 🗂️ — *segera (Fase 4).*
