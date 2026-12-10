@@ -9,6 +9,9 @@ Aplikasi operasional rumah tangga Ahmad & Ayu — pendamping DuitKita.
   belanja (bahan + harga + total), petunjuk "terakhir Rp X".
   R4: tombol Arsip pindah ke baris pemilih daftar — selalu kelihatan
   walau tidak ada daftar aktif; satuan "papan" ditambahkan.
+  R4 (Riwayat harga; penanda kode "RH"): tampilan "📈 Riwayat harga" —
+  harga terbaru per bahan + selisih vs sebelumnya + entri tanggal/daftar;
+  empty state tidak tampil sebelum data selesai dimuat.
 - **Menu** 🍳 — *segera (Fase 3).*
 - **Stok** 📦 — *segera (Fase 2).*
 - **Dokumen** 🗂️ — *segera (Fase 4).*
