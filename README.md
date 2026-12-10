@@ -35,16 +35,29 @@ Aplikasi operasional rumah tangga Ahmad & Ayu — pendamping DuitKita.
   penuh; bulan-bulan lama masuk lipatan "📅 Bulan sebelumnya" (default
   tertutup) supaya ringkasan tidak menumpuk ke bawah — bila hanya ada
   satu bulan, lipatan tidak tampil sama sekali.
+- **Stok** 📦 — *jadi di Fase 2 (penanda kode "F2").* Tiga layar dalam
+  satu tab (pemilih segmen di atas): 🥕 Dapur (stok dapur + kedaluwarsa
+  + jumlah + lokasi + status Aman/Segera/Kedaluwarsa/Menipis + tandai
+  habis + "＋ Belanja"), 🧰 Barang (inventaris + tanggal beli + garansi
+  + harga beli sebagai catatan + "🔧 ＋ Servis"), 🔧 Servis (jadwal
+  servis berkala + "✓ Sudah dilakukan" menggeser tanggal berikutnya
+  satu siklus). Alur Belanja ↔ Stok: bahan yang sudah dibeli di arsip
+  bisa masuk Stok lewat tombol "＋ Stok" (digabung bila namanya sudah
+  ada); bahan stok yang habis bisa masuk daftar belanja lewat
+  "＋ Belanja". Umpan Ingat otomatis dari stok (kedaluwarsa ≤7 hari,
+  servis ≤14 hari, garansi ≤30 hari) — dihitung saat tampilan dibuka,
+  bukan baris tersimpan.
 - **Menu** 🍳 — *segera (Fase 3).*
-- **Stok** 📦 — *segera (Fase 2).*
 - **Dokumen** 🗂️ — *segera (Fase 4).*
-- **Ingat** 🔔 — momen keluarga + pengingat (umpan otomatis menyusul Fase 2/4).
+- **Ingat** 🔔 — momen keluarga + pengingat; umpan otomatis dari Stok
+  sudah menyala (kedaluwarsa, garansi, servis); Dokumen menyusul Fase 4.
 
 ## Status
 
-**Fase 1 — MVP** (kerangka + Belanja + Ingat dasar). Lihat `NOTE` di
-`~/workspace/rumahkita/NOTE-FASE-1.md` (bukan di repo) untuk catatan
-pembangunan dan status verifikasi.
+**Fase 2 — Stok** (tab Stok nyata + umpan Ingat dari stok). Lihat `NOTE`
+di `~/workspace/rumahkita/NOTE-FASE-2.md` (bukan di repo) untuk catatan
+pembangunan dan status verifikasi. Fase 1: lihat
+`~/workspace/rumahkita/NOTE-FASE-1.md`.
 
 ## Teknologi
 
@@ -81,6 +94,13 @@ kolom `brand` (text, nullable) di `rk_shop_items`; tanpa GRANT/RLS/
 publikasi baru. Terapkan 003 SEBELUM uji live R5 (aplikasi tahan bila
 kolom belum ada — riwayat + petunjuk terakhir tetap tampil tanpa
 brand — tapi brand tidak bisa tersimpan sampai 003 diterapkan).
+**Fase 2:** jalankan juga `sql/004_stok_fase2.sql` (uji rollback dulu)
+— membuat tiga tabel baru `rk_pantry_items`, `rk_items`,
+`rk_service_cycles` + index + RLS + GRANT ke `authenticated` +
+penambahan ke publikasi Realtime. Terapkan 004 SEBELUM uji live Fase 2
+(aplikasi tahan bila tabel belum ada — tab Stok tampil kosong dengan
+petunjuk berkas SQL — tapi stok tidak bisa tersimpan sampai 004
+diterapkan).
 
 ## Pengembangan
 

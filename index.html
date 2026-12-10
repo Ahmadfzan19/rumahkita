@@ -34,7 +34,7 @@
     <div class="flex items-center gap-2 min-w-0">
       <span class="text-2xl leading-none" aria-hidden="true">🏠</span>
       <div class="min-w-0">
-        <div class="font-bold text-base leading-tight truncate text-teal-800">RumahKita <span class="text-amber-600 text-xs font-semibold align-middle">• Fase 1</span></div>
+        <div class="font-bold text-base leading-tight truncate text-teal-800">RumahKita <span class="text-amber-600 text-xs font-semibold align-middle">• Fase 2</span></div>
         <div class="text-xs text-slate-500 leading-tight truncate" x-text="myName ? ('Halo, ' + myName + ' 👋') : 'Rumah Ahmad &amp; Ayu'"></div>
       </div>
     </div>
@@ -349,10 +349,12 @@
               </div>
               <div x-show="expandedArchive === al.id" class="mt-2 border-t border-slate-100 pt-2">
                 <template x-for="it in archiveItems[al.id] || []" :key="it.id">
-                  <div class="text-sm py-1 flex justify-between gap-2">
-                    <span class="truncate"><span x-text="it.name"></span><span x-show="it.brand" class="text-slate-500" x-text="' — ' + it.brand"></span></span>
+                  <div class="text-sm py-1 flex items-center justify-between gap-2">
+                    <span class="truncate min-w-0 flex-1"><span x-text="it.name"></span><span x-show="it.brand" class="text-slate-500" x-text="' — ' + it.brand"></span></span>
                     <!-- R3: harga per bahan yang tercatat saat belanja -->
                     <span class="text-xs text-slate-500 shrink-0" x-text="fmtQty(it) + (it.price == null ? '' : ' • ' + fmtMoney(it.price))"></span>
+                    <!-- F2: masukkan bahan yang sudah dibeli ke Stok — manual per item dari arsip (dokumen: JANGAN otomatis massal, biar tidak mengotori stok). Hanya untuk bahan yang dicentang/dibeli. -->
+                    <button x-show="it.is_done" @click="addToStockFromArchive(it)" class="shrink-0 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-xs font-semibold px-2.5 py-1 min-h-[28px]">＋ Stok</button>
                   </div>
                 </template>
                 <!-- R3: total catatan belanja dari harga-harga yang terisi -->
@@ -481,6 +483,8 @@
           <p class="text-xs text-slate-400 mt-1">Total terisi otomatis dari harga bahan yang kamu masukkan — boleh diubah (mis. tambah parkir atau jajan). Bila dikosongkan, tawaran "Catat ke DuitKita" tidak muncul.</p>
           <div x-show="finishDone" class="mt-4 rounded-2xl bg-teal-50 border border-teal-200 p-3">
             <p class="text-sm font-semibold text-teal-900">Daftar diarsipkan ✓</p>
+            <!-- F2: ajak ke Stok tanpa mengubah alur selesai-belanja — bahan yang dibeli bisa dimasukkan ke stok dari Arsip. -->
+            <p class="text-xs text-slate-500 mt-1">Bahan yang sudah dibeli bisa dimasukkan ke Stok dari Arsip — buka daftarnya, ketuk "＋ Stok" per bahan.</p>
             <template x-if="finishText">
               <div>
                 <p class="text-xs text-slate-500 mt-2">Teks untuk Catat Cepat DuitKita:</p>
@@ -535,15 +539,223 @@
       </template>
     </section>
 
-    <!-- ============ TAB: SEGERA (Stok / Menu / Dokumen) ============ -->
-    <section x-show="tab === 'stok' || tab === 'menu' || tab === 'dokumen'" class="mt-3">
+    <!-- ============ TAB: STOK (F2) ============ -->
+    <!-- F2: tab Stok jadi nyata — tiga layar dalam satu tab dengan pemilih
+         segmen di atas: Dapur (stok bahan + kedaluwarsa), Barang
+         (inventaris + garansi), Servis (jadwal berkala). Menu/Dokumen
+         tetap "Segera" di section bawah. -->
+    <section x-show="tab === 'stok'" class="mt-3">
+      <div class="flex items-center gap-2">
+        <h2 class="text-base font-bold flex-1">Stok</h2>
+        <span class="text-xs text-slate-500" x-show="pantryActive().length > 0" x-text="pantryActive().length + ' bahan di dapur'"></span>
+      </div>
+      <div class="mt-2 grid grid-cols-3 gap-1 rounded-2xl bg-white border border-slate-200 shadow-sm p-1" role="tablist" aria-label="Bagian Stok">
+        <button @click="stockSegment = 'dapur'" role="tab" :aria-selected="stockSegment === 'dapur'"
+                class="rounded-xl text-xs font-semibold py-2 min-h-[40px]"
+                :class="stockSegment === 'dapur' ? 'bg-teal-600 text-white' : 'text-slate-600'">🥕 Dapur</button>
+        <button @click="stockSegment = 'barang'" role="tab" :aria-selected="stockSegment === 'barang'"
+                class="rounded-xl text-xs font-semibold py-2 min-h-[40px]"
+                :class="stockSegment === 'barang' ? 'bg-teal-600 text-white' : 'text-slate-600'">🧰 Barang</button>
+        <button @click="stockSegment = 'servis'" role="tab" :aria-selected="stockSegment === 'servis'"
+                class="rounded-xl text-xs font-semibold py-2 min-h-[40px]"
+                :class="stockSegment === 'servis' ? 'bg-teal-600 text-white' : 'text-slate-600'">🔧 Servis</button>
+      </div>
+      <p x-show="stockLoading" class="text-sm text-slate-500 text-center py-6">Memuat stok…</p>
+
+      <div x-show="!stockLoading">
+        <!-- ===== F2: Stok Dapur ===== -->
+        <div x-show="stockSegment === 'dapur'">
+          <div class="mt-3 bg-white rounded-2xl border border-slate-200 shadow-sm p-3">
+            <div class="text-sm font-semibold text-amber-800 mb-2">🥕 Tambah stok dapur</div>
+            <div class="flex gap-2">
+              <input type="text" x-model="pName" @keydown.enter="addPantry()" placeholder="Nama bahan, mis. Beras" maxlength="80"
+                     class="flex-1 min-w-0 rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500">
+              <input type="number" x-model.number="pQty" min="0.1" step="0.1" aria-label="Jumlah"
+                     class="w-16 rounded-xl border border-slate-300 px-2 py-2.5 text-sm text-center focus:outline-none focus:ring-2 focus:ring-teal-500">
+              <select x-model="pUnit" aria-label="Satuan" class="rounded-xl border border-slate-300 px-2 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-teal-500">
+                <template x-for="u in UNITS" :key="u"><option :value="u" x-text="u"></option></template>
+              </select>
+              <button @click="addPantry()" :disabled="!pName.trim()" class="rounded-xl bg-teal-600 disabled:opacity-50 text-white font-bold text-base px-4 min-h-[44px] min-w-[48px]">＋</button>
+            </div>
+            <div class="grid grid-cols-2 gap-2 mt-2">
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1" :for="'rk-ploc'">Lokasi</label>
+                <select x-model="pLocation" id="rk-ploc" aria-label="Lokasi" class="w-full rounded-xl border border-slate-300 px-2 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-teal-500">
+                  <template x-for="loc in LOCATIONS" :key="loc"><option :value="loc" x-text="loc"></option></template>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1" :for="'rk-pexp'">Kedaluwarsa (opsional)</label>
+                <input type="date" x-model="pExpires" id="rk-pexp" aria-label="Tanggal kedaluwarsa" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-teal-500">
+              </div>
+            </div>
+            <p class="text-xs text-slate-400 mt-2">Bahan tanpa tanggal kedaluwarsa tidak diingatkan — tapi tetap tercatat.</p>
+          </div>
+
+          <div x-show="pantryActive().length > 0" class="mt-3 bg-white rounded-2xl border border-slate-200 shadow-sm divide-y divide-slate-100 overflow-hidden">
+            <template x-for="p in pantrySorted()" :key="p.id">
+              <div class="px-3 py-2" data-f2="pantry-row">
+                <div class="flex items-center gap-2">
+                  <div class="min-w-0 flex-1">
+                    <div class="text-sm font-medium truncate" x-text="p.name"></div>
+                    <div class="text-xs text-slate-500 truncate" x-text="fmtQty(p) + ' • ' + p.location + (p.expires_on ? ' • kedaluwarsa ' + fmtDate(p.expires_on) : '')"></div>
+                  </div>
+                  <span class="shrink-0 text-xs font-bold rounded-full px-2.5 py-1" :class="pantryBadgeClass(p)" x-text="pantryStatus(p).label"></span>
+                  <button @click="deletePantryItem(p)" class="shrink-0 text-slate-400 hover:text-rose-600 text-lg px-2 min-h-[44px] min-w-[44px]" :aria-label="'Hapus stok ' + p.name">✕</button>
+                </div>
+                <!-- F2: jumlah + satuan + tanggal bisa diubah langsung di baris (pola :value + @change seperti harga/brand R3/R5); jumlah 0 = habis. -->
+                <div class="flex items-center gap-1.5 mt-1">
+                  <input type="number" :value="p.qty" @change="savePantryQty(p, $event.target.value)" min="0" step="0.1" aria-label="Jumlah stok"
+                         class="w-20 rounded-lg border border-slate-300 px-2 py-1 text-xs text-center focus:outline-none focus:ring-2 focus:ring-teal-500">
+                  <select :value="p.unit" @change="savePantryUnit(p, $event.target.value)" aria-label="Satuan stok"
+                          class="rounded-lg border border-slate-300 px-2 py-1 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-teal-500">
+                    <template x-for="u in UNITS" :key="u"><option :value="u" x-text="u"></option></template>
+                  </select>
+                  <input type="date" :value="p.expires_on || ''" @change="savePantryExpires(p, $event.target.value)" aria-label="Tanggal kedaluwarsa"
+                         class="flex-1 min-w-0 rounded-lg border border-slate-300 px-2 py-1 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-teal-500">
+                </div>
+                <div class="flex gap-2 mt-1">
+                  <button @click="finishPantryItem(p)" class="rounded-full bg-white border border-slate-300 text-slate-700 text-xs font-semibold px-3 py-1.5 min-h-[32px]">✓ Habis</button>
+                  <button @click="addPantryToShopping(p)" class="rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-xs font-semibold px-3 py-1.5 min-h-[32px]">🛒 ＋ Belanja</button>
+                </div>
+              </div>
+            </template>
+          </div>
+          <p x-show="pantryActive().length === 0" class="text-sm text-slate-500 text-center py-6 bg-white rounded-2xl border border-slate-200 shadow-sm mt-3">Belum ada stok dapur. Tambah bahan di atas — atau masukkan dari Arsip belanja.</p>
+
+          <!-- F2: riwayat stok — bahan yang sudah ditandai habis (keluar dari daftar aktif, bukan terhapus). -->
+          <div x-show="pantryFinished().length > 0" class="mt-3">
+            <button @click="showPantryDone = !showPantryDone" class="w-full text-left text-sm font-semibold text-slate-500 py-2 min-h-[36px]"
+                    x-text="(showPantryDone ? '▾ ' : '▸ ') + 'Sudah habis (' + pantryFinished().length + ')'"></button>
+            <div x-show="showPantryDone" class="bg-white rounded-2xl border border-slate-200 shadow-sm divide-y divide-slate-100 overflow-hidden">
+              <template x-for="p in pantryFinished()" :key="p.id">
+                <div class="flex items-center gap-2 px-3 py-2">
+                  <div class="min-w-0 flex-1">
+                    <div class="text-sm font-medium truncate line-through text-slate-400" x-text="p.name"></div>
+                    <div class="text-xs text-slate-400" x-text="fmtQty(p) + ' • habis ' + fmtDate(p.finished_at)"></div>
+                  </div>
+                  <button @click="addPantryToShopping(p)" class="shrink-0 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-xs font-semibold px-3 py-1.5 min-h-[32px]">🛒 ＋ Belanja</button>
+                  <button @click="deletePantryItem(p)" class="shrink-0 text-slate-400 hover:text-rose-600 text-lg px-2 min-h-[44px] min-w-[44px]" :aria-label="'Hapus riwayat stok ' + p.name">✕</button>
+                </div>
+              </template>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===== F2: Inventaris Barang ===== -->
+        <div x-show="stockSegment === 'barang'">
+          <div class="mt-3 bg-white rounded-2xl border border-slate-200 shadow-sm p-3">
+            <div class="text-sm font-semibold text-amber-800 mb-2">🧰 Tambah barang</div>
+            <div class="flex gap-2">
+              <input type="text" x-model="iName" @keydown.enter="addInvItem()" placeholder="Nama barang, mis. Kulkas" maxlength="80"
+                     class="flex-1 min-w-0 rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500">
+              <select x-model="iCategory" aria-label="Kategori barang" class="rounded-xl border border-slate-300 px-2 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-teal-500">
+                <template x-for="c in ITEM_CATEGORIES" :key="c"><option :value="c" x-text="c"></option></template>
+              </select>
+              <button @click="addInvItem()" :disabled="!iName.trim()" class="rounded-xl bg-teal-600 disabled:opacity-50 text-white font-bold text-base px-4 min-h-[44px] min-w-[48px]">＋</button>
+            </div>
+            <div class="grid grid-cols-2 gap-2 mt-2">
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Tanggal beli</label>
+                <input type="date" x-model="iBoughtOn" aria-label="Tanggal beli" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-teal-500">
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Garansi s.d. (opsional)</label>
+                <input type="date" x-model="iWarranty" aria-label="Garansi sampai tanggal" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-teal-500">
+              </div>
+            </div>
+            <div class="flex gap-2 mt-2">
+              <input type="text" x-model="iLocation" placeholder="Tempat simpan (opsional)" maxlength="60"
+                     class="flex-1 min-w-0 rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500">
+              <input type="number" x-model.number="iPrice" min="0" step="1000" placeholder="Harga beli (opsional)" aria-label="Harga beli (catatan saja)"
+                     class="w-36 rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500">
+            </div>
+            <p class="text-xs text-slate-400 mt-2">Harga beli hanya catatan — bukan data keuangan, tidak masuk DuitKita.</p>
+          </div>
+
+          <div x-show="invItems.length > 0" class="mt-3 bg-white rounded-2xl border border-slate-200 shadow-sm divide-y divide-slate-100 overflow-hidden">
+            <template x-for="it in invSorted()" :key="it.id">
+              <div class="px-3 py-2" data-f2="item-row">
+                <div class="flex items-center gap-2">
+                  <div class="min-w-0 flex-1">
+                    <div class="text-sm font-medium truncate" x-text="it.name"></div>
+                    <div class="text-xs text-slate-500 truncate" x-text="it.category + (it.bought_on ? ' • beli ' + fmtDate(it.bought_on) : '') + (it.location ? ' • ' + it.location : '') + (it.price_note != null ? ' • ' + fmtMoney(it.price_note) : '')"></div>
+                  </div>
+                  <span class="shrink-0 text-xs font-bold rounded-full px-2.5 py-1" :class="warrantyBadgeClass(it)" x-text="warrantyStatus(it).label"></span>
+                  <button @click="deleteInvItem(it)" class="shrink-0 text-slate-400 hover:text-rose-600 text-lg px-2 min-h-[44px] min-w-[44px]" :aria-label="'Hapus barang ' + it.name">✕</button>
+                </div>
+                <div class="flex items-center gap-1.5 mt-1">
+                  <label class="text-xs text-slate-500 shrink-0">Garansi s.d.</label>
+                  <input type="date" :value="it.warranty_until || ''" @change="saveItemWarranty(it, $event.target.value)" aria-label="Garansi sampai tanggal"
+                         class="flex-1 min-w-0 rounded-lg border border-slate-300 px-2 py-1 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-teal-500">
+                  <button @click="planServiceFor(it)" class="shrink-0 rounded-full bg-white border border-slate-300 text-slate-700 text-xs font-semibold px-3 py-1.5 min-h-[32px]">🔧 ＋ Servis</button>
+                </div>
+              </div>
+            </template>
+          </div>
+          <p x-show="invItems.length === 0" class="text-sm text-slate-500 text-center py-6 bg-white rounded-2xl border border-slate-200 shadow-sm mt-3">Belum ada barang. Tambah barang rumah di atas — garansinya diingatkan di tab Ingat.</p>
+        </div>
+
+        <!-- ===== F2: Jadwal Servis ===== -->
+        <div x-show="stockSegment === 'servis'">
+          <div class="mt-3 bg-white rounded-2xl border border-slate-200 shadow-sm p-3">
+            <div class="text-sm font-semibold text-amber-800 mb-2">🔧 Tambah jadwal servis</div>
+            <div class="flex gap-2">
+              <input type="text" x-model="sName" @keydown.enter="addServiceCycle()" placeholder="Nama servis, mis. Servis AC kamar" maxlength="80"
+                     class="flex-1 min-w-0 rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500">
+              <button @click="addServiceCycle()" :disabled="!sName.trim()" class="rounded-xl bg-teal-600 disabled:opacity-50 text-white font-bold text-base px-4 min-h-[44px] min-w-[48px]">＋</button>
+            </div>
+            <div class="flex gap-2 mt-2">
+              <select x-model="sItemId" aria-label="Barang terkait (opsional)" class="flex-1 min-w-0 rounded-xl border border-slate-300 px-2 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-teal-500">
+                <option value="">— tanpa barang —</option>
+                <template x-for="it in invSorted()" :key="it.id"><option :value="it.id" x-text="it.name"></option></template>
+              </select>
+              <input type="number" x-model.number="sInterval" min="1" step="1" aria-label="Siklus (bulan)"
+                     class="w-20 rounded-xl border border-slate-300 px-2 py-2.5 text-sm text-center focus:outline-none focus:ring-2 focus:ring-teal-500">
+              <span class="self-center text-xs text-slate-500 shrink-0">bulan sekali</span>
+            </div>
+            <div class="mt-2">
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Terakhir dilakukan (opsional)</label>
+              <input type="date" x-model="sLastDone" aria-label="Terakhir dilakukan" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-teal-500">
+            </div>
+            <p class="text-xs text-slate-400 mt-2">Tanggal berikutnya dihitung otomatis dari terakhir dilakukan + siklus.</p>
+          </div>
+
+          <div x-show="serviceCycles.length > 0" class="mt-3 bg-white rounded-2xl border border-slate-200 shadow-sm divide-y divide-slate-100 overflow-hidden">
+            <template x-for="c in cyclesSorted()" :key="c.id">
+              <div class="px-3 py-2" data-f2="cycle-row">
+                <div class="flex items-center gap-2">
+                  <div class="min-w-0 flex-1">
+                    <div class="text-sm font-medium truncate" x-text="c.name"></div>
+                    <div class="text-xs text-slate-500 truncate" x-text="(itemName(c.item_id) ? itemName(c.item_id) + ' • ' : '') + 'terakhir ' + (c.last_done_on ? fmtDate(c.last_done_on) : '—') + ' • tiap ' + c.interval_months + ' bulan'"></div>
+                  </div>
+                  <span class="shrink-0 text-xs font-bold rounded-full px-2.5 py-1" :class="cycleBadgeClass(c)" x-text="cycleStatus(c).label"></span>
+                  <button @click="deleteServiceCycle(c)" class="shrink-0 text-slate-400 hover:text-rose-600 text-lg px-2 min-h-[44px] min-w-[44px]" :aria-label="'Hapus jadwal ' + c.name">✕</button>
+                </div>
+                <div class="flex items-center gap-1.5 mt-1">
+                  <label class="text-xs text-slate-500 shrink-0">Berikutnya</label>
+                  <span class="text-sm font-semibold" :class="cycleStatus(c).key === 'overdue' ? 'text-rose-600' : 'text-teal-700'" x-text="c.next_due_on ? fmtDate(c.next_due_on) : '—'"></span>
+                  <span class="flex-1"></span>
+                  <button @click="markCycleDone(c)" class="shrink-0 rounded-full bg-teal-600 text-white text-xs font-semibold px-3 py-1.5 min-h-[32px]">✓ Sudah dilakukan</button>
+                </div>
+              </div>
+            </template>
+          </div>
+          <p x-show="serviceCycles.length === 0" class="text-sm text-slate-500 text-center py-6 bg-white rounded-2xl border border-slate-200 shadow-sm mt-3">Belum ada jadwal servis. Tambah di atas — mis. servis AC, ganti filter air, servis kendaraan.</p>
+        </div>
+      </div>
+      <p x-show="stockMissing && !stockLoading" class="text-xs text-amber-700 mt-3">⚠ Stok belum bisa dimuat — tabel Stok belum disiapkan di database. Minta Ahmad menjalankan sql/004_stok_fase2.sql, lalu buka lagi.</p>
+    </section>
+
+    <!-- ============ TAB: SEGERA (Menu / Dokumen) ============ -->
+    <section x-show="tab === 'menu' || tab === 'dokumen'" class="mt-3">
       <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 text-center">
-        <div class="text-5xl mb-3" aria-hidden="true" x-text="tab === 'stok' ? '📦' : tab === 'menu' ? '🍳' : '🗂️'"></div>
+        <div class="text-5xl mb-3" aria-hidden="true" x-text="tab === 'menu' ? '🍳' : '🗂️'"></div>
         <span class="inline-block rounded-full bg-amber-100 border border-amber-300 text-amber-800 text-xs font-bold px-3 py-1"
-              x-text="tab === 'stok' ? 'Segera — Fase 2' : tab === 'menu' ? 'Segera — Fase 3' : 'Segera — Fase 4'"></span>
-        <h2 class="text-base font-bold mt-3" x-text="tab === 'stok' ? 'Stok' : tab === 'menu' ? 'Menu' : 'Dokumen'"></h2>
-        <p class="text-sm text-slate-500 mt-1" x-text="tab === 'stok' ? 'Stok dapur & barang, garansi, dan jadwal servis berkala — termasuk pengingat kedaluwarsa di tab Ingat.' : tab === 'menu' ? 'Buku resep dan rencana masak seminggu — sekali ketuk jadi daftar belanja, dikurangi stok yang masih ada.' : 'Arsip dokumen keluarga — Buku Nikah, KK, KTP, SIM, STNK, dan polis — lengkap dengan pengingat kedaluwarsa.'"></p>
-        <p class="text-xs text-slate-400 mt-3">Fase 1 fokus ke Belanja &amp; Ingat dulu. Modul ini menyusul setelah Belanja terbukti kepakai berdua.</p>
+              x-text="tab === 'menu' ? 'Segera — Fase 3' : 'Segera — Fase 4'"></span>
+        <h2 class="text-base font-bold mt-3" x-text="tab === 'menu' ? 'Menu' : 'Dokumen'"></h2>
+        <p class="text-sm text-slate-500 mt-1" x-text="tab === 'menu' ? 'Buku resep dan rencana masak seminggu — sekali ketuk jadi daftar belanja, dikurangi stok yang masih ada.' : 'Arsip dokumen keluarga — Buku Nikah, KK, KTP, SIM, STNK, dan polis — lengkap dengan pengingat kedaluwarsa.'"></p>
+        <p class="text-xs text-slate-400 mt-3">Stok sudah jadi di Fase 2. Modul ini menyusul setelah Stok terbukti kepakai berdua.</p>
         <button @click="switchTab('belanja')" class="mt-4 rounded-xl bg-teal-600 text-white font-semibold text-sm px-5 py-2.5 min-h-[44px]">Kembali ke Belanja</button>
       </div>
     </section>
@@ -558,6 +770,11 @@
         </div>
 
         <!-- Daftar perhatian -->
+        <!-- F2: daftar gabungan — momen keluarga + umpan otomatis dari Stok
+             (kedaluwarsa ≤7 hari, servis ≤14 hari, garansi ≤30 hari).
+             Umpan dihitung dari data stok saat layar dibuka (dokumen seksi 7:
+             bukan baris tersimpan, jadi tidak bisa basi). Ketuk baris umpan
+             membuka Stok di segmen yang bersangkutan. -->
         <div x-show="ingatView === 'attention'">
           <template x-for="grp in attentionGroups()" :key="grp.key">
             <div x-show="grp.items.length > 0" class="mt-3">
@@ -565,24 +782,24 @@
                   :class="grp.key === 'overdue' ? 'text-rose-600' : grp.key === 'week' ? 'text-amber-700' : 'text-slate-500'"
                   x-text="grp.label"></h3>
               <div class="bg-white rounded-2xl border border-slate-200 shadow-sm divide-y divide-slate-100 overflow-hidden">
-                <template x-for="m in grp.items" :key="m.id">
-                  <button @click="openMomentDetail(m)" class="w-full text-left flex items-center gap-3 px-3 py-3 min-h-[56px]">
-                    <span class="text-2xl shrink-0" aria-hidden="true" x-text="KIND_ICON[m.kind] || '⭐'"></span>
+                <template x-for="it in grp.items" :key="it.id">
+                  <button @click="openAttentionItem(it)" class="w-full text-left flex items-center gap-3 px-3 py-3 min-h-[56px]">
+                    <span class="text-2xl shrink-0" aria-hidden="true" x-text="attIcon(it)"></span>
                     <span class="min-w-0 flex-1">
-                      <span class="block text-sm font-medium truncate" x-text="m.title"></span>
-                      <span class="block text-xs text-slate-500 truncate" x-text="fmtMomentLine(m)"></span>
+                      <span class="block text-sm font-medium truncate" x-text="it.title"></span>
+                      <span class="block text-xs text-slate-500 truncate" x-text="attLine(it)"></span>
                     </span>
                     <span class="shrink-0 text-xs font-bold rounded-full px-2.5 py-1"
                           :class="grp.key === 'overdue' ? 'bg-rose-100 text-rose-700' : grp.key === 'week' ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-600'"
-                          x-text="countdownText(m)"></span>
+                          x-text="attCountdown(it)"></span>
                   </button>
                 </template>
               </div>
             </div>
           </template>
-          <p x-show="attentionCount() === 0 && moments.length > 0" class="text-sm text-slate-500 text-center py-6 bg-white rounded-2xl border border-slate-200 shadow-sm mt-3">Tidak ada yang perlu perhatian minggu ini. 🎉</p>
-          <p x-show="moments.length === 0" class="text-sm text-slate-500 text-center py-6 bg-white rounded-2xl border border-slate-200 shadow-sm mt-3">Belum ada momen. Tambah ulang tahun, hari jadi, atau acara keluarga — biar tidak ada yang terlewat.</p>
-          <p class="text-xs text-slate-400 mt-3">Umpan otomatis dari Stok &amp; Dokumen menyala di Fase 2 &amp; 4 — untuk sekarang momen diisi manual.</p>
+          <p x-show="attentionCount() === 0 && (moments.length > 0 || feedCount() > 0)" class="text-sm text-slate-500 text-center py-6 bg-white rounded-2xl border border-slate-200 shadow-sm mt-3">Tidak ada yang perlu perhatian minggu ini. 🎉</p>
+          <p x-show="moments.length === 0 && feedCount() === 0" class="text-sm text-slate-500 text-center py-6 bg-white rounded-2xl border border-slate-200 shadow-sm mt-3">Belum ada momen. Tambah ulang tahun, hari jadi, atau acara keluarga — biar tidak ada yang terlewat.</p>
+          <p class="text-xs text-slate-400 mt-3">Umpan otomatis dari Stok sudah menyala (kedaluwarsa, garansi, servis); Dokumen menyusul di Fase 4.</p>
         </div>
 
         <!-- Kelola momen -->
@@ -662,7 +879,7 @@
       </template>
     </section>
 
-    <p class="text-xs text-slate-400 text-center mt-8">RumahKita • Fase 1 — buat Ahmad &amp; Ayu</p>
+    <p class="text-xs text-slate-400 text-center mt-8">RumahKita • Fase 2 — buat Ahmad &amp; Ayu</p>
   </div>
 
   <!-- ======================= NAV BAWAH ======================= -->
@@ -710,12 +927,17 @@ const RK_SECTION_LABEL = {
 const RK_UNITS = ['kg', 'gram', 'liter', 'bungkus', 'ikat', 'butir', 'papan', 'bebas'];
 const RK_TABS = [
   { id: 'belanja', label: 'Belanja', icon: '🛒', soon: false },
-  { id: 'stok', label: 'Stok', icon: '📦', soon: true },
+  { id: 'stok', label: 'Stok', icon: '📦', soon: false },
   { id: 'menu', label: 'Menu', icon: '🍳', soon: true },
   { id: 'dokumen', label: 'Dokumen', icon: '🗂️', soon: true },
   { id: 'ingat', label: 'Ingat', icon: '🔔', soon: false },
 ];
 const RK_KIND_ICON = { birthday: '🎂', anniversary: '💍', event: '📅', other: '⭐' };
+/* F2: lokasi stok dapur (dokumen seksi 5) + kategori barang. */
+const RK_LOCATIONS = ['Kulkas', 'Freezer', 'Lemari dapur', 'Gudang'];
+const RK_ITEM_CATEGORIES = ['Elektronik', 'Perabot', 'Kendaraan', 'Lainnya'];
+/* F2: ikon umpan Ingat per sumber stok. */
+const RK_FEED_ICON = { pantry: '🥕', service: '🔧', warranty: '🛡️' };
 const RK_NAME_BY_EMAIL = { 'ahmadfaojan95@gmail.com': 'Ahmad', 'triarmarahayu23@gmail.com': 'Ayu' };
 const RK_CACHE_KEY = 'rk_cache_v1';
 
@@ -731,6 +953,9 @@ window.rkApp = function () {
     UNITS: RK_UNITS,
     TABS: RK_TABS,
     KIND_ICON: RK_KIND_ICON,
+    LOCATIONS: RK_LOCATIONS, // F2: lokasi stok dapur
+    ITEM_CATEGORIES: RK_ITEM_CATEGORIES, // F2: kategori barang
+    FEED_ICON: RK_FEED_ICON, // F2: ikon umpan Ingat per sumber stok
 
     /* ---------- auth & status ---------- */
     sb: null,
@@ -757,6 +982,18 @@ window.rkApp = function () {
     itemCounts: {},
     staples: [],
     moments: [],
+    /* ---------- F2: stok ---------- */
+    pantry: [], // F2: rk_pantry_items (aktif + selesai — status membedakan)
+    invItems: [], // F2: rk_items (inventaris barang)
+    serviceCycles: [], // F2: rk_service_cycles
+    stockLoading: true, // F2: stok masih dimuat — empty state ditahan seperti RH
+    stockReady: false, // F2: tabel stok ada + termuat (false bila migrasi 004 belum diterapkan)
+    stockMissing: false, // F2: tabel stok belum ada di DB (pra-migrasi 004) — tampilkan petunjuk berkas SQL
+    stockSegment: 'dapur', // F2: dapur | barang | servis
+    showPantryDone: false, // F2: lipatan riwayat "Sudah habis"
+    pName: '', pQty: 1, pUnit: 'bebas', pLocation: 'Lemari dapur', pExpires: '',
+    iName: '', iCategory: 'Elektronik', iBoughtOn: '', iWarranty: '', iLocation: '', iPrice: '',
+    sName: '', sItemId: '', sInterval: 3, sLastDone: '',
     archiveItems: {},
     lastPrices: {}, // R3: nama ternormalisasi -> harga terakhir (rupiah), dimuat sekali saat load. R5: nilai jadi objek { price, brand, done_at } supaya petunjuk "terakhir" ikut menampilkan brand.
     priceHistory: [], // RH: riwayat harga per bahan, dikelompokkan per nama ternormalisasi (terbaru dulu)
@@ -773,6 +1010,7 @@ window.rkApp = function () {
     offline: false,
     rtStatus: 'idle',
     rtChannel: null,
+    rtStockChannel: null, // F2: channel Realtime khusus tabel stok
 
     /* ---------- ui belanja ---------- */
     shopView: 'list', // list | staples | archive
@@ -839,9 +1077,14 @@ window.rkApp = function () {
       try { await this.sb.auth.signOut(); } catch (e) {}
       if (this.rtChannel && this.rtChannel.unsubscribe) { try { await this.rtChannel.unsubscribe(); } catch (e) {} }
       this.rtChannel = null;
+      if (this.rtStockChannel && this.rtStockChannel.unsubscribe) { try { await this.rtStockChannel.unsubscribe(); } catch (e) {} }
+      this.rtStockChannel = null;
       this.user = null; this._enteredId = null;
       this.householdId = ''; this.myName = '';
       this.lists = []; this.archiveLists = []; this.items = []; this.staples = []; this.moments = [];
+      this.pantry = []; this.invItems = []; this.serviceCycles = [];
+      this.stockLoading = true; this.stockReady = false; this.stockMissing = false;
+      this.stockSegment = 'dapur'; this.showPantryDone = false;
       this.priceHistory = []; this.historyLoaded = false; this.listsLoading = true; this.itemsLoading = true;
       this.historyByList = []; this.deleteHistoryOpen = false; this.deleteHistoryTarget = null; this.deleteHistoryCount = 0;
       this.monthlySummary = []; this.topItems = []; this.showOlderMonths = false;
@@ -866,6 +1109,7 @@ window.rkApp = function () {
       this.view = 'app';
       await this.loadAll();
       if (this.activeListId) this.subscribeRealtime();
+      this.subscribeStockRealtime(); // F2: stok ikut realtime dua HP (channel sendiri, tidak tergantung daftar aktif)
     },
 
     async retryAfterSchema() {
@@ -924,6 +1168,9 @@ window.rkApp = function () {
           this.archiveLists = cache.archiveLists || [];
           this.staples = cache.staples || [];
           this.moments = cache.moments || [];
+          this.pantry = cache.pantry || [];
+          this.invItems = cache.invItems || [];
+          this.serviceCycles = cache.serviceCycles || [];
           this.items = cache.items || [];
           this.activeListId = cache.activeListId || (this.lists[0] ? this.lists[0].id : null);
           this.offline = true;
@@ -942,7 +1189,7 @@ window.rkApp = function () {
       // R3: petunjuk harga terakhir — terpisah dari muatan utama supaya
       // gagalnya query ini (mis. kolom price belum ada karena migrasi 002
       // belum diterapkan) TIDAK merusak muat data.
-      if (this.view === 'app') { await this.loadLastPrices(); await this.loadPriceHistory(); }
+      if (this.view === 'app') { await this.loadLastPrices(); await this.loadPriceHistory(); await this.loadStock(); }
     },
 
     async loadItems(listId) {
@@ -973,6 +1220,7 @@ window.rkApp = function () {
         localStorage.setItem(RK_CACHE_KEY, JSON.stringify({
           lists: this.lists, archiveLists: this.archiveLists, items: this.items,
           staples: this.staples, moments: this.moments, activeListId: this.activeListId,
+          pantry: this.pantry, invItems: this.invItems, serviceCycles: this.serviceCycles,
           savedAt: new Date().toISOString(),
         }));
       } catch (e) {}
@@ -1395,6 +1643,488 @@ window.rkApp = function () {
       await this.loadPriceHistory();
     },
 
+    /* ================= F2: stok ================= */
+    /* F2: tanggal hari ini (lokal, YYYY-MM-DD) — untuk added_on,
+       last_done_on, dan penanda "dilakukan". toISOString() (UTC) bisa
+       geser sehari di WIB dekat tengah malam, jadi dihitung lokal. */
+    todayIso() {
+      const n = new Date();
+      const m = String(n.getMonth() + 1).padStart(2, '0');
+      const d = String(n.getDate()).padStart(2, '0');
+      return n.getFullYear() + '-' + m + '-' + d;
+    },
+
+    /* F2: tambah N bulan ke tanggal YYYY-MM-DD (dijepit ke akhir bulan
+       bila tanggalnya tidak ada di bulan tujuan, mis. 31 Jan + 1 bln). */
+    addMonths(iso, n) {
+      const d = this.toLocalDate(iso);
+      const day = d.getDate();
+      d.setDate(1);
+      d.setMonth(d.getMonth() + Number(n || 0));
+      const last = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+      d.setDate(Math.min(day, last));
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const dd = String(d.getDate()).padStart(2, '0');
+      return d.getFullYear() + '-' + m + '-' + dd;
+    },
+
+    /* F2: selisih hari dari hari ini ke tanggal YYYY-MM-DD (negatif =
+       sudah lewat; null bila tanpa tanggal). */
+    daysToDate(iso) {
+      if (!iso) return null;
+      return this.daysUntil(this.toLocalDate(iso));
+    },
+
+    /* F2: true bila error berarti tabel belum ada di DB (pra-migrasi
+       004): PostgREST 404 PGRST205, atau 42P01 bila lewat SQL langsung. */
+    _isMissingTable(error) {
+      if (!error) return false;
+      return error.code === '42P01' || error.code === 'PGRST205'
+        || (typeof error.message === 'string' && /Could not find the table/i.test(error.message));
+    },
+
+    /* F2: muat ketiga tabel stok. Gagal (mis. migrasi 004 belum
+       diterapkan) -> stok kosong + petunjuk berkas SQL, aplikasi tetap
+       jalan (pola yang sama dengan loadLastPrices/loadPriceHistory).
+       Dipanggil di akhir loadAll; gagalnya TIDAK memicu layar
+       "tabel belum disiapkan" (itu khusus Fase 1). */
+    async loadStock() {
+      this.stockLoading = true;
+      try {
+        const hid = this.householdId;
+        const [p, it, cy] = await Promise.all([
+          this.sb.from('rk_pantry_items').select('*').eq('household_id', hid).order('created_at'),
+          this.sb.from('rk_items').select('*').eq('household_id', hid).order('created_at'),
+          this.sb.from('rk_service_cycles').select('*').eq('household_id', hid).order('created_at'),
+        ]);
+        if (p.error) throw p.error;
+        if (it.error) throw it.error;
+        if (cy.error) throw cy.error;
+        this.pantry = p.data || [];
+        this.invItems = it.data || [];
+        this.serviceCycles = cy.data || [];
+        this.stockReady = true;
+        this.stockMissing = false;
+        this.saveCache();
+      } catch (e) {
+        /* Pra-migrasi 004: tabel belum ada — stok kosong + petunjuk.
+           Gagal lain (mis. jaringan putus): pertahankan data lama
+           (dari cache) supaya stok tidak hilang mendadak. */
+        if (this._isMissingTable(e)) {
+          this.pantry = []; this.invItems = []; this.serviceCycles = [];
+          this.stockReady = false; this.stockMissing = true;
+        }
+      }
+      this.stockLoading = false;
+    },
+
+    /* F2: Realtime khusus tabel stok (channel sendiri — tidak tergantung
+       daftar belanja aktif, supaya stok sinkron di dua HP walau Belanja
+       sedang kosong). */
+    subscribeStockRealtime() {
+      if (!this.sb) return;
+      if (this.rtStockChannel && this.rtStockChannel.unsubscribe) { try { this.rtStockChannel.unsubscribe(); } catch (e) {} }
+      const ch = this.sb.channel('rk-stock');
+      ['rk_pantry_items', 'rk_items', 'rk_service_cycles'].forEach((t) => {
+        ch.on('postgres_changes', { event: '*', schema: 'public', table: t }, () => { this.loadStock(); });
+      });
+      this.rtStockChannel = ch;
+      ch.subscribe();
+    },
+
+    /* ---- F2: turunan tampilan stok ---- */
+    pantryActive() { return (this.pantry || []).filter((p) => p.status !== 'finished'); },
+    pantryFinished() {
+      return (this.pantry || []).filter((p) => p.status === 'finished')
+        .sort((a, b) => String(b.finished_at || '') < String(a.finished_at || '') ? -1 : 1);
+    },
+    pantrySorted() {
+      return this.pantryActive().sort((a, b) => {
+        const ea = a.expires_on || '9999-99-99', eb = b.expires_on || '9999-99-99';
+        if (ea !== eb) return ea < eb ? -1 : 1;
+        return String(a.name || '').localeCompare(String(b.name || ''));
+      });
+    },
+    invSorted() {
+      return [...(this.invItems || [])].sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')));
+    },
+    cyclesSorted() {
+      return [...(this.serviceCycles || [])].sort((a, b) => {
+        const da = a.next_due_on || '9999-99-99', db = b.next_due_on || '9999-99-99';
+        if (da !== db) return da < db ? -1 : 1;
+        return String(a.name || '').localeCompare(String(b.name || ''));
+      });
+    },
+    itemName(id) {
+      const it = (this.invItems || []).find((x) => x.id === id);
+      return it ? it.name : '';
+    },
+
+    /* F2: status stok dapur — prioritas: Kedaluwarsa > Segera (≤3 hari,
+       sesuai dokumen seksi 5) > Menipis (sisa ≤ 1 — aturan sederhana v1,
+       didokumentasikan) > Aman. Tanpa tanggal kedaluwarsa, hanya jumlah
+       yang dinilai. */
+    pantryStatus(p) {
+      const d = p.expires_on ? this.daysToDate(p.expires_on) : null;
+      if (d != null && d < 0) return { key: 'expired', label: 'Kedaluwarsa' };
+      if (d != null && d <= 3) return { key: 'soon', label: d === 0 ? 'Habis hari ini' : 'Segera · ' + d + ' hari' };
+      if (Number(p.qty) > 0 && Number(p.qty) <= 1) return { key: 'low', label: 'Menipis' };
+      return { key: 'ok', label: 'Aman' };
+    },
+    pantryBadgeClass(p) {
+      const k = this.pantryStatus(p).key;
+      if (k === 'expired') return 'bg-rose-100 text-rose-700';
+      if (k === 'soon') return 'bg-amber-100 text-amber-800';
+      if (k === 'low') return 'bg-amber-50 text-amber-700 border border-amber-200';
+      return 'bg-teal-50 text-teal-700';
+    },
+
+    /* F2: status garansi barang — berakhir ≤30 hari masuk umpan Ingat
+       (dokumen seksi 7). Lencana singkat; tanggal lengkap ada di baris. */
+    warrantyStatus(it) {
+      if (!it.warranty_until) return { key: 'none', label: 'Tanpa garansi' };
+      const d = this.daysToDate(it.warranty_until);
+      if (d < 0) return { key: 'expired', label: 'Garansi berakhir' };
+      if (d <= 30) return { key: 'soon', label: 'Garansi ≤ 30 hari' };
+      return { key: 'ok', label: 'Garansi aktif' };
+    },
+    warrantyBadgeClass(it) {
+      const k = this.warrantyStatus(it).key;
+      if (k === 'expired') return 'bg-rose-100 text-rose-700';
+      if (k === 'soon') return 'bg-amber-100 text-amber-800';
+      if (k === 'ok') return 'bg-teal-50 text-teal-700';
+      return 'bg-slate-100 text-slate-500';
+    },
+
+    /* F2: status jadwal servis — Terlambat / Segera (≤14 hari, ambang
+       umpan Ingat dokumen seksi 7) / Aman / Belum dijadwalkan. */
+    cycleStatus(c) {
+      const d = c.next_due_on ? this.daysToDate(c.next_due_on) : null;
+      if (d == null) return { key: 'none', label: 'Belum dijadwalkan' };
+      if (d < 0) return { key: 'overdue', label: 'Terlambat ' + (-d) + ' hari' };
+      if (d === 0) return { key: 'soon', label: 'Jatuh tempo hari ini' };
+      if (d <= 14) return { key: 'soon', label: 'Segera · ' + d + ' hari' };
+      return { key: 'ok', label: 'Aman' };
+    },
+    cycleBadgeClass(c) {
+      const k = this.cycleStatus(c).key;
+      if (k === 'overdue') return 'bg-rose-100 text-rose-700';
+      if (k === 'soon') return 'bg-amber-100 text-amber-800';
+      if (k === 'ok') return 'bg-teal-50 text-teal-700';
+      return 'bg-slate-100 text-slate-500';
+    },
+
+    /* ---- F2: stok dapur — tambah/ubah/habis/hapus ---- */
+    async addPantry() {
+      const name = this.pName.trim();
+      if (!name || !this.householdId) return;
+      const row = {
+        household_id: this.householdId, name,
+        qty: Math.max(0.1, Number(this.pQty) || 1), unit: this.pUnit || 'bebas',
+        location: this.pLocation || 'Lemari dapur',
+        added_on: this.todayIso(), expires_on: this.pExpires || null, status: 'active',
+        created_by: this.user.id, created_by_name: this.myName,
+      };
+      const { data, error } = await this.sb.from('rk_pantry_items').insert(row).select().single();
+      if (error) { this.showToast('Gagal menambah stok.'); return; }
+      this.pantry.push(data);
+      this.pName = ''; this.pQty = 1; this.pUnit = 'bebas'; this.pExpires = '';
+      this.saveCache();
+      this.showToast('"' + name + '" masuk stok.');
+    },
+
+    async savePantryQty(p, raw) {
+      const q = Number(raw);
+      if (!isFinite(q) || q < 0) { this.showToast('Jumlah tidak valid.'); return; }
+      /* F2: jumlah 0 = habis — tandai selesai (masuk riwayat "Sudah
+         habis"), bukan baris 0 yang menggantung. */
+      if (q === 0) { await this.finishPantryItem(p); return; }
+      const prev = p.qty;
+      p.qty = q;
+      const { error } = await this.sb.from('rk_pantry_items').update({ qty: q }).eq('id', p.id);
+      if (error) { p.qty = prev; this.showToast('Gagal menyimpan jumlah.'); return; }
+      this.saveCache();
+    },
+
+    async savePantryUnit(p, unit) {
+      const prev = p.unit;
+      p.unit = unit || 'bebas';
+      const { error } = await this.sb.from('rk_pantry_items').update({ unit: p.unit }).eq('id', p.id);
+      if (error) { p.unit = prev; this.showToast('Gagal menyimpan satuan.'); return; }
+      this.saveCache();
+    },
+
+    async savePantryExpires(p, raw) {
+      const prev = p.expires_on;
+      p.expires_on = raw || null;
+      const { error } = await this.sb.from('rk_pantry_items').update({ expires_on: p.expires_on }).eq('id', p.id);
+      if (error) { p.expires_on = prev; this.showToast('Gagal menyimpan tanggal.'); return; }
+      this.saveCache();
+    },
+
+    async finishPantryItem(p) {
+      const prev = { status: p.status, finished_at: p.finished_at };
+      p.status = 'finished';
+      p.finished_at = new Date().toISOString();
+      const { error } = await this.sb.from('rk_pantry_items').update({ status: 'finished', finished_at: p.finished_at }).eq('id', p.id);
+      if (error) { p.status = prev.status; p.finished_at = prev.finished_at; this.showToast('Gagal menandai habis.'); return; }
+      this.saveCache();
+      this.showToast('"' + p.name + '" ditandai habis.');
+    },
+
+    async deletePantryItem(p) {
+      const { error } = await this.sb.from('rk_pantry_items').delete().eq('id', p.id);
+      if (error) { this.showToast('Gagal menghapus stok.'); return; }
+      this.pantry = this.pantry.filter((x) => x.id !== p.id);
+      this.saveCache();
+    },
+
+    /* ---- F2: inventaris barang ---- */
+    async addInvItem() {
+      const name = this.iName.trim();
+      if (!name || !this.householdId) return;
+      const row = {
+        household_id: this.householdId, name, category: this.iCategory || 'Lainnya',
+        bought_on: this.iBoughtOn || null,
+        price_note: (this.iPrice === '' || this.iPrice == null) ? null : Math.max(0, Math.round(Number(this.iPrice) || 0)),
+        warranty_until: this.iWarranty || null, location: (this.iLocation || '').trim(),
+        note: '', created_by: this.user.id, created_by_name: this.myName,
+      };
+      const { data, error } = await this.sb.from('rk_items').insert(row).select().single();
+      if (error) { this.showToast('Gagal menambah barang.'); return; }
+      this.invItems.push(data);
+      this.iName = ''; this.iBoughtOn = ''; this.iWarranty = ''; this.iLocation = ''; this.iPrice = '';
+      this.saveCache();
+      this.showToast('"' + name + '" masuk inventaris.');
+    },
+
+    async saveItemWarranty(it, raw) {
+      const prev = it.warranty_until;
+      it.warranty_until = raw || null;
+      const { error } = await this.sb.from('rk_items').update({ warranty_until: it.warranty_until }).eq('id', it.id);
+      if (error) { it.warranty_until = prev; this.showToast('Gagal menyimpan garansi.'); return; }
+      this.saveCache();
+    },
+
+    async deleteInvItem(it) {
+      const { error } = await this.sb.from('rk_items').delete().eq('id', it.id);
+      if (error) { this.showToast('Gagal menghapus barang.'); return; }
+      this.invItems = this.invItems.filter((x) => x.id !== it.id);
+      /* Siklus yang menunjuk barang ini kehilangan tautannya di DB
+         (ON DELETE SET NULL) — samakan di memori supaya baris servis
+         tidak menampilkan nama barang yang sudah dihapus. */
+      this.serviceCycles.forEach((c) => { if (c.item_id === it.id) c.item_id = null; });
+      this.saveCache();
+    },
+
+    /* F2: dari baris barang, siapkan jadwal servis untuk barang itu —
+       pindah ke segmen Servis dengan barang sudah terpilih. */
+    planServiceFor(it) {
+      this.sItemId = it.id;
+      this.sName = 'Servis ' + it.name;
+      this.stockSegment = 'servis';
+    },
+
+    /* ---- F2: jadwal servis ---- */
+    async addServiceCycle() {
+      const name = this.sName.trim();
+      if (!name || !this.householdId) return;
+      const interval = Math.max(1, Math.round(Number(this.sInterval) || 3));
+      const last = this.sLastDone || null;
+      const row = {
+        household_id: this.householdId, item_id: this.sItemId || null, name,
+        interval_months: interval, last_done_on: last,
+        next_due_on: last ? this.addMonths(last, interval) : null,
+        created_by: this.user.id, created_by_name: this.myName,
+      };
+      const { data, error } = await this.sb.from('rk_service_cycles').insert(row).select().single();
+      if (error) { this.showToast('Gagal menambah jadwal servis.'); return; }
+      this.serviceCycles.push(data);
+      this.sName = ''; this.sItemId = ''; this.sInterval = 3; this.sLastDone = '';
+      this.saveCache();
+      this.showToast('Jadwal "' + name + '" ditambahkan.');
+    },
+
+    /* F2: "Sudah dilakukan" — terakhir dilakukan jadi hari ini, tanggal
+       berikutnya bergeser satu siklus (dokumen seksi 5). */
+    async markCycleDone(c) {
+      const today = this.todayIso();
+      const prev = { last_done_on: c.last_done_on, next_due_on: c.next_due_on };
+      c.last_done_on = today;
+      c.next_due_on = this.addMonths(today, c.interval_months);
+      const { error } = await this.sb.from('rk_service_cycles').update({ last_done_on: today, next_due_on: c.next_due_on }).eq('id', c.id);
+      if (error) { c.last_done_on = prev.last_done_on; c.next_due_on = prev.next_due_on; this.showToast('Gagal menyimpan.'); return; }
+      this.saveCache();
+      this.showToast('"' + c.name + '" sudah dilakukan — berikutnya ' + this.fmtDate(c.next_due_on) + '.');
+    },
+
+    async deleteServiceCycle(c) {
+      const { error } = await this.sb.from('rk_service_cycles').delete().eq('id', c.id);
+      if (error) { this.showToast('Gagal menghapus jadwal.'); return; }
+      this.serviceCycles = this.serviceCycles.filter((x) => x.id !== c.id);
+      this.saveCache();
+    },
+
+    /* ---- F2: alur Belanja <-> Stok ---- */
+    /* Tebak bagian toko dari langganan (pola yang sama dengan
+       onAddNameInput) — untuk bahan stok yang dimasukkan ke daftar
+       belanja. Tanpa tebakan -> 'Lainnya'. */
+    guessSection(name) {
+      const st = this.staples.find((s) => rkNormName(s.name) === rkNormName(name));
+      return st ? st.section : 'Lainnya';
+    },
+
+    /* F2: pastikan ada daftar belanja aktif — bila tidak ada sama
+       sekali, buat daftar "Belanja" (jadi utama bila daftar pertama).
+       Dipakai tombol "＋ Belanja" di Stok. */
+    async ensureActiveList() {
+      if (this.activeList) return this.activeList;
+      const row = {
+        household_id: this.householdId, name: 'Belanja', status: 'active',
+        is_primary: this.lists.length === 0,
+        created_by: this.user.id, created_by_name: this.myName,
+      };
+      const { data, error } = await this.sb.from('rk_shopping_lists').insert(row).select().single();
+      if (error) { this.showToast('Gagal membuat daftar belanja.'); return null; }
+      this.lists.push(data);
+      this.activeListId = data.id;
+      await this.loadItems(data.id);
+      this.subscribeRealtime();
+      return data;
+    },
+
+    /* F2: stok -> daftar belanja. Jumlah ikut jumlah stok (bila habis,
+       jumlah terakhir yang tercatat). source 'manual': CHECK di
+       rk_shop_items hanya mengizinkan manual/staple/menu — 'stok'
+       tidak diizinkan, dan mengubah CHECK dilarang. */
+    async addPantryToShopping(p) {
+      const list = await this.ensureActiveList();
+      if (!list) return;
+      const row = {
+        household_id: this.householdId, list_id: list.id, name: p.name,
+        qty: Number(p.qty) || 1, unit: p.unit || 'bebas',
+        section: this.guessSection(p.name), note: '', source: 'manual',
+        created_by: this.user.id, created_by_name: this.myName,
+      };
+      const { data, error } = await this.sb.from('rk_shop_items').insert(row).select().single();
+      if (error) { this.showToast('Gagal menambah ke daftar belanja.'); return; }
+      if (this.activeListId === list.id) { this.items.push(data); this.refreshCounts(); }
+      this.saveCache();
+      this.showToast('"' + p.name + '" masuk daftar belanja.');
+    },
+
+    /* F2: arsip belanja -> stok (manual per item, sesuai dokumen: JANGAN
+       otomatis massal). Bila bahan yang sama sudah ada di stok aktif,
+       jumlahnya DITAMBAH (bukan baris baru) supaya stok tidak kotor
+       oleh duplikat; bila belum ada, dibuat baris baru (lokasi default
+       Lemari dapur, tanpa tanggal kedaluwarsa — bisa diubah di tab Stok). */
+    async addToStockFromArchive(it) {
+      if (!it || !it.is_done) return;
+      const k = rkNormName(it.name);
+      const existing = (this.pantry || []).find((p) => p.status !== 'finished' && rkNormName(p.name) === k);
+      const qty = Number(it.qty) || 1;
+      if (existing) {
+        const prev = existing.qty;
+        existing.qty = Number(existing.qty || 0) + qty;
+        const { error } = await this.sb.from('rk_pantry_items').update({ qty: existing.qty }).eq('id', existing.id);
+        if (error) { existing.qty = prev; this.showToast('Gagal menambah ke stok.'); return; }
+        this.saveCache();
+        this.showToast('"' + it.name + '" masuk stok (total ' + this.fmtQty(existing) + ').');
+        return;
+      }
+      const row = {
+        household_id: this.householdId, name: it.name, qty, unit: it.unit || 'bebas',
+        location: 'Lemari dapur', added_on: this.todayIso(), expires_on: null, status: 'active',
+        created_by: this.user.id, created_by_name: this.myName,
+      };
+      const { data, error } = await this.sb.from('rk_pantry_items').insert(row).select().single();
+      if (error) { this.showToast('Gagal menambah ke stok.'); return; }
+      this.pantry.push(data);
+      this.saveCache();
+      this.showToast('"' + it.name + '" masuk stok.');
+    },
+
+    /* ---- F2: umpan otomatis Ingat dari Stok ---- */
+    /* Dihitung dari data stok yang sudah dimuat, BUKAN baris tersimpan
+       (dokumen seksi 7) — jadi tidak bisa basi. Ambang: stok
+       kedaluwarsa ≤7 hari (termasuk yang sudah lewat), servis jatuh
+       tempo ≤14 hari, garansi berakhir ≤30 hari. */
+    feedItems() {
+      const out = [];
+      (this.pantry || []).forEach((p) => {
+        if (p.status === 'finished' || !p.expires_on) return;
+        const d = this.daysToDate(p.expires_on);
+        if (d == null || d > 7) return;
+        out.push({
+          id: 'f2-pantry-' + p.id, isFeed: true, feedKind: 'pantry',
+          title: p.name,
+          line: 'Stok dapur • ' + this.fmtQty(p) + ' • ' + p.location + ' • kedaluwarsa ' + this.fmtDate(p.expires_on),
+          due: this.toLocalDate(p.expires_on), days: d, segment: 'dapur',
+        });
+      });
+      (this.serviceCycles || []).forEach((c) => {
+        if (!c.next_due_on) return;
+        const d = this.daysToDate(c.next_due_on);
+        if (d == null || d > 14) return;
+        out.push({
+          id: 'f2-cycle-' + c.id, isFeed: true, feedKind: 'service',
+          title: c.name,
+          line: 'Servis • ' + (this.itemName(c.item_id) ? this.itemName(c.item_id) + ' • ' : '') + 'tiap ' + c.interval_months + ' bulan • jatuh tempo ' + this.fmtDate(c.next_due_on),
+          due: this.toLocalDate(c.next_due_on), days: d, segment: 'servis',
+        });
+      });
+      (this.invItems || []).forEach((it) => {
+        if (!it.warranty_until) return;
+        const d = this.daysToDate(it.warranty_until);
+        if (d == null || d > 30) return;
+        out.push({
+          id: 'f2-warranty-' + it.id, isFeed: true, feedKind: 'warranty',
+          title: it.name,
+          line: 'Garansi • ' + it.category + ' • berakhir ' + this.fmtDate(it.warranty_until),
+          due: this.toLocalDate(it.warranty_until), days: d, segment: 'barang',
+        });
+      });
+      return out;
+    },
+
+    feedCount() { return this.feedItems().length; },
+
+    /* Tanggal pengingat untuk pengurutan grup: momen -> kemunculan
+       berikutnya; umpan -> tanggal jatuh temponya. */
+    _attDue(it) {
+      return it.isFeed ? it.due : this.nextOccurrence(it);
+    },
+
+    attIcon(it) {
+      if (it.isFeed) return this.FEED_ICON[it.feedKind] || '📦';
+      return this.KIND_ICON[it.kind] || '⭐';
+    },
+
+    attLine(it) {
+      if (it.isFeed) return it.line;
+      return this.fmtMomentLine(it);
+    },
+
+    attCountdown(it) {
+      if (!it.isFeed) return this.countdownText(it);
+      const d = it.days;
+      if (d < 0) return 'Terlewat ' + (-d) + ' hari';
+      if (d === 0) return 'Hari ini';
+      if (d === 1) return 'Besok';
+      return 'dalam ' + d + ' hari';
+    },
+
+    /* Ketuk baris umpan -> buka Stok di segmen yang bersangkutan;
+       ketuk momen -> detail momen seperti dulu. */
+    openAttentionItem(it) {
+      if (it.isFeed) {
+        this.stockSegment = it.segment || 'dapur';
+        this.switchTab('stok');
+        return;
+      }
+      this.openMomentDetail(it);
+    },
+
     /* ================= belanja: daftar ================= */
     async selectList(id) {
       if (this.activeListId === id) return;
@@ -1748,7 +2478,13 @@ window.rkApp = function () {
         else if (d <= 7) week.push(m);
         else if (d <= 30) month.push(m);
       });
-      const byDate = (a, b) => this.nextOccurrence(a) - this.nextOccurrence(b);
+      /* F2: umpan stok masuk grup yang sama berdasarkan harinya. */
+      this.feedItems().forEach((f) => {
+        if (f.days < 0) overdue.push(f);
+        else if (f.days <= 7) week.push(f);
+        else if (f.days <= 30) month.push(f);
+      });
+      const byDate = (a, b) => this._attDue(a) - this._attDue(b);
       overdue.sort(byDate); week.sort(byDate); month.sort(byDate);
       return [
         { key: 'overdue', label: 'Sudah lewat', items: overdue },
@@ -1763,6 +2499,8 @@ window.rkApp = function () {
         const d = this.daysUntil(this.nextOccurrence(m));
         if (d < 0 || d <= 7) n += 1;
       });
+      /* F2: umpan stok yang sudah lewat / ≤7 hari ikut dihitung. */
+      this.feedItems().forEach((f) => { if (f.days < 0 || f.days <= 7) n += 1; });
       return n;
     },
 
