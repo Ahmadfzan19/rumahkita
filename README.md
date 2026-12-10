@@ -6,7 +6,12 @@ Aplikasi operasional rumah tangga Ahmad & Ayu — pendamping DuitKita.
 - **Beranda** 🏠 — *baru di F2.5 (penanda kode "BR").* Tab pertama +
   landing saat buka aplikasi: "Perlu perhatian", "Belanja yang lagi
   jalan", "Stok sekilas", "Bulan ini", "Aksi cepat" — semuanya dari
-  data yang sudah dimuat (tanpa query baru).
+  data yang sudah dimuat (tanpa query baru). F2.7 (penanda kode "OB"):
+  "💬 Obrolan Rumah" — umpan chat catatan Ahmad/Ayu + peristiwa
+  turunan (daftar selesai + stok habis). F2.9 (penanda kode "F29"):
+  "🍳 Masak apa hari ini?" — saran masakan dari stok yang ada (15
+  resep di kode, tanpa tabel baru) + "Buat daftar belanja" untuk
+  bahan yang kurang.
 - **Belanja** 🛒 — daftar belanja bersama (real-time), Langganan, arsip, hapus daftar.
   Tampilan R2: latar hangat, tambah cepat satu baris, label bagian ber-emoji.
   R3: harga per bahan saat dicentang, total otomatis, arsip jadi catatan
