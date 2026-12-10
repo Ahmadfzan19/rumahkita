@@ -20,6 +20,9 @@ Aplikasi operasional rumah tangga Ahmad & Ayu — pendamping DuitKita.
   (di samping harga, opsional, ada saran dari brand sebelumnya);
   brand tampil di riwayat per daftar + arsip; badge "★ termurah" di
   harga termurah per bahan; petunjuk "terakhir" ikut menampilkan brand.
+  R5.1 (penanda kode "R51"): petunjuk "terakhir" langsung update tanpa
+  reload — setelah simpan harga/brand, centang/batalkan, hapus bahan,
+  selesai belanja, atau hapus daftar, petunjuk dimuat ulang dari DB.
 - **Menu** 🍳 — *segera (Fase 3).*
 - **Stok** 📦 — *segera (Fase 2).*
 - **Dokumen** 🗂️ — *segera (Fase 4).*

@@ -1042,6 +1042,12 @@ window.rkApp = function () {
         return;
       }
       this.saveCache();
+      /* R51: harga baru langsung jadi petunjuk "terakhir" tanpa reload —
+         muat ulang peta dari DB (satu query kecil per simpan, bukan per
+         ketikan). Muat ulang selalu benar: harga yang baru disimpan jadi
+         yang terbaru, harga yang dihapus (kosong -> NULL) jatuh kembali
+         ke pembelian sebelumnya. */
+      await this.loadLastPrices();
     },
 
     /* R5: true bila error berarti kolom belum ada di DB (pra-migrasi):
@@ -1067,6 +1073,9 @@ window.rkApp = function () {
         return;
       }
       this.saveCache();
+      /* R51: seperti savePrice — brand baru langsung tampil di petunjuk
+         "terakhir" tanpa reload. */
+      await this.loadLastPrices();
     },
 
     /* R5: saran brand yang pernah dipakai untuk bahan ini (dari riwayat
@@ -1090,7 +1099,10 @@ window.rkApp = function () {
        bergantung pada urutan server. R5: ikut memuat brand pembelian
        terakhir. Gagal (mis. kolom price belum ada) -> petunjuk kosong,
        aplikasi tetap jalan. Pra-migrasi 003 (kolom brand belum ada):
-       ulangi query tanpa brand — harga terakhir tetap tampil, tanpa brand. */
+       ulangi query tanpa brand — harga terakhir tetap tampil, tanpa brand.
+       R51: dipanggil ulang setelah simpan/centang/hapus yang relevan supaya
+       petunjuk "terakhir" langsung segar tanpa reload; saat gagal, peta
+       lama dipertahankan (bukan dihapus) supaya petunjuk tidak hilang. */
     async loadLastPrices() {
       try {
         let res = await this.sb.from('rk_shop_items')
@@ -1113,7 +1125,9 @@ window.rkApp = function () {
         });
         this.lastPrices = map;
       } catch (e) {
-        this.lastPrices = {};
+        /* R51: gagal muat (ulang) — mis. jaringan putus sesaat — pertahankan
+           peta lama supaya petunjuk tidak hilang mendadak. Saat load awal
+           petanya {} sehingga perilaku awal tidak berubah. */
       }
     },
 
@@ -1352,6 +1366,9 @@ window.rkApp = function () {
         }
       }
       this.saveCache();
+      /* R51: seperti confirmDeleteHistory — daftar yang dihapus bisa berisi
+         pembelian terbaru; muat ulang petunjuk "terakhir". */
+      await this.loadLastPrices();
       this.showToast('Daftar "' + list.name + '" dihapus.');
     },
 
@@ -1408,6 +1425,12 @@ window.rkApp = function () {
       }
       this.refreshCounts();
       this.saveCache();
+      /* R51: centang/batalkan mengubah pembelian terbaru bahan ini —
+         muat ulang petunjuk "terakhir". Hanya bila ada harga: bahan
+         tanpa harga tidak pernah masuk peta lastPrices, jadi centangnya
+         tidak mengubah petunjuk apa pun. Arah batalkan juga benar: yang
+         dibatalkan keluar dari peta, petunjuk jatuh ke pembelian lama. */
+      if (it.price != null) await this.loadLastPrices();
     },
 
     async removeItem(it) {
@@ -1416,6 +1439,9 @@ window.rkApp = function () {
       this.items = this.items.filter((x) => x.id !== it.id);
       this.refreshCounts();
       this.saveCache();
+      /* R51: seperti toggleItem — bahan yang dihapus bisa jadi pembelian
+         terbaru; bila berharga, muat ulang petunjuk "terakhir". */
+      if (it.price != null) await this.loadLastPrices();
     },
 
     isStaple(name) {
@@ -1510,6 +1536,9 @@ window.rkApp = function () {
       this.activeListId = next ? next.id : null;
       this.items = [];
       if (this.activeListId) { await this.loadItems(this.activeListId); this.subscribeRealtime(); }
+      /* R51: daftar yang baru selesai berisi pembelian terbaru — petunjuk
+         "terakhir" langsung segar untuk daftar berikutnya tanpa reload. */
+      await this.loadLastPrices();
       this.saveCache();
     },
 
