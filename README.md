@@ -7,6 +7,8 @@ Aplikasi operasional rumah tangga Ahmad & Ayu — pendamping DuitKita.
   Tampilan R2: latar hangat, tambah cepat satu baris, label bagian ber-emoji.
   R3: harga per bahan saat dicentang, total otomatis, arsip jadi catatan
   belanja (bahan + harga + total), petunjuk "terakhir Rp X".
+  R4: tombol Arsip pindah ke baris pemilih daftar — selalu kelihatan
+  walau tidak ada daftar aktif; satuan "papan" ditambahkan.
 - **Menu** 🍳 — *segera (Fase 3).*
 - **Stok** 📦 — *segera (Fase 2).*
 - **Dokumen** 🗂️ — *segera (Fase 4).*

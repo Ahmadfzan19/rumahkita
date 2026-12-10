@@ -127,6 +127,9 @@
           </template>
           <button @click="showNewList = !showNewList"
                   class="shrink-0 rounded-full px-3 py-2 text-xs font-semibold border border-dashed border-teal-600 text-teal-700 bg-teal-50 min-h-[36px]">+ Daftar baru</button>
+          <!-- R4: Arsip selalu kelihatan — di baris pemilih daftar (di atas kartu), bukan di dalam kartu daftar aktif; baris ini tetap tampil walau tidak ada daftar aktif sama sekali -->
+          <button @click="shopView = 'archive'"
+                  class="shrink-0 rounded-full px-3 py-2 text-xs font-semibold border border-amber-200 bg-white text-amber-800 min-h-[36px]">🗄 Arsip</button>
         </div>
         <div x-show="showNewList" class="mt-2 bg-white rounded-2xl border border-slate-200 shadow-sm p-3 flex gap-2">
           <input type="text" x-model="newListName" placeholder="Nama daftar, mis. Pasar — Sabtu" maxlength="60"
@@ -244,10 +247,8 @@
             <!-- Aksi daftar: selesai jadi aksi utama -->
             <button @click="openFinish()" :disabled="items.length === 0"
                     class="mt-3 w-full rounded-2xl bg-teal-600 disabled:opacity-50 text-white text-sm font-semibold py-3 min-h-[48px] shadow-sm">✅ Selesai belanja</button>
-            <div class="mt-2 flex gap-2">
-              <button @click="shopView = 'staples'" class="flex-1 rounded-full bg-white border border-amber-200 text-amber-800 text-xs font-semibold py-2 min-h-[40px]">🔖 Langganan</button>
-              <button @click="shopView = 'archive'" class="flex-1 rounded-full bg-white border border-amber-200 text-amber-800 text-xs font-semibold py-2 min-h-[40px]">🗄 Arsip</button>
-            </div>
+            <!-- R4: tombol Arsip pindah ke baris pemilih daftar di atas (selalu kelihatan); di sini tinggal Langganan -->
+            <button @click="shopView = 'staples'" class="mt-2 w-full rounded-full bg-white border border-amber-200 text-amber-800 text-xs font-semibold py-2 min-h-[40px]">🔖 Langganan</button>
             <p x-show="rtStatus === 'error'" class="text-xs text-rose-600 mt-2">⚠ Koneksi realtime putus — daftar terakhir tetap terbaca. Perubahan akan dikirim ulang saat koneksi kembali.</p>
             <p x-show="offline" class="text-xs text-amber-700 mt-2">⚠ Kamu sedang offline — menampilkan data terakhir yang tersimpan di HP ini.</p>
           </div>
@@ -554,7 +555,7 @@ const RK_SECTION_LABEL = {
   'Kebersihan': '🧹 Kebersihan',
   'Lainnya': '📦 Lainnya',
 };
-const RK_UNITS = ['kg', 'gram', 'liter', 'bungkus', 'ikat', 'butir', 'bebas'];
+const RK_UNITS = ['kg', 'gram', 'liter', 'bungkus', 'ikat', 'butir', 'papan', 'bebas'];
 const RK_TABS = [
   { id: 'belanja', label: 'Belanja', icon: '🛒', soon: false },
   { id: 'stok', label: 'Stok', icon: '📦', soon: true },
