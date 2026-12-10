@@ -361,6 +361,9 @@
                 </template>
                 <!-- R3: total catatan belanja dari harga-harga yang terisi -->
                 <p x-show="archivePricedCount(al.id) > 0" class="text-xs font-semibold text-teal-700 text-right mt-1 pt-2 border-t border-slate-100" x-text="'Total: ' + fmtMoney(archiveTotal(al.id)) + ' • ' + archivePricedCount(al.id) + ' dari ' + (archiveItems[al.id] || []).length + ' bahan ada harga'"></p>
+                <!-- F22: masukkan SEMUA bahan yang sudah dibeli ke Stok sekaligus — satu tombol per daftar arsip (bukan global, bukan otomatis). Memakai logika gabung yang sama dengan ＋ Stok per item; bahan belum dibeli dilewati. Nonaktif bila tidak ada bahan yang dibeli, dengan penjelasan. -->
+                <button x-show="(archiveItems[al.id] || []).length > 0" @click="openBulkToStock(al)" :disabled="archiveBoughtCount(al.id) === 0" data-f22="bulk-to-stock" class="mt-2 w-full rounded-xl border border-amber-200 bg-amber-50 text-amber-800 text-xs font-semibold px-3 py-2.5 min-h-[44px] disabled:opacity-50">🥕 Masukkan semua ke Stok</button>
+                <p x-show="(archiveItems[al.id] || []).length > 0 && archiveBoughtCount(al.id) === 0" class="text-xs text-slate-400 mt-1">Belum ada bahan yang dibeli di daftar ini — tidak ada yang bisa dimasukkan ke Stok.</p>
                 <p x-show="!(archiveItems[al.id] || []).length" class="text-xs text-slate-400">Memuat…</p>
               </div>
             </div>
@@ -485,8 +488,8 @@
           <p class="text-xs text-slate-400 mt-1">Total terisi otomatis dari harga bahan yang kamu masukkan — boleh diubah (mis. tambah parkir atau jajan). Bila dikosongkan, tawaran "Catat ke DuitKita" tidak muncul.</p>
           <div x-show="finishDone" class="mt-4 rounded-2xl bg-teal-50 border border-teal-200 p-3">
             <p class="text-sm font-semibold text-teal-900">Daftar diarsipkan ✓</p>
-            <!-- F2: ajak ke Stok tanpa mengubah alur selesai-belanja — bahan yang dibeli bisa dimasukkan ke stok dari Arsip. -->
-            <p class="text-xs text-slate-500 mt-1">Bahan yang sudah dibeli bisa dimasukkan ke Stok dari Arsip — buka daftarnya, ketuk "＋ Stok" per bahan.</p>
+            <!-- F2: ajak ke Stok tanpa mengubah alur selesai-belanja — bahan yang dibeli bisa dimasukkan ke stok dari Arsip. F22: sebut juga tombol bulk. -->
+            <p class="text-xs text-slate-500 mt-1">Bahan yang sudah dibeli bisa dimasukkan ke Stok dari Arsip — buka daftarnya, ketuk "＋ Stok" per bahan, atau "Masukkan semua ke Stok" untuk semuanya sekaligus.</p>
             <template x-if="finishText">
               <div>
                 <p class="text-xs text-slate-500 mt-2">Teks untuk Catat Cepat DuitKita:</p>
@@ -537,6 +540,33 @@
           <div class="flex gap-2 mt-4">
             <button @click="deleteHistoryOpen = false" class="flex-1 rounded-xl bg-slate-200 text-slate-700 font-semibold text-sm py-2.5 min-h-[44px]">Batal</button>
             <button @click="confirmDeleteHistory()" class="flex-1 rounded-xl bg-rose-600 text-white font-semibold text-sm py-2.5 min-h-[44px]" x-text="deleteHistoryFrom === 'archive' ? 'Hapus arsip' : 'Hapus riwayat'">Hapus riwayat</button>
+          </div>
+        </div>
+      </div>
+      </template>
+
+      <!-- F22: Modal konfirmasi "Masukkan semua ke Stok" — satu daftar arsip.
+           Pratinjau dihitung dulu (bahan yang dibeli + apakah digabung ke
+           stok yang sudah ada atau jadi baris baru); bahan belum dibeli
+           tidak ikut. Mengikuti pola modal R1/R41 (x-if supaya tidak ada
+           dereferensi null saat tersembunyi). -->
+      <template x-if="bulkStockOpen && bulkStockTarget">
+      <div class="fixed inset-0 z-40 flex items-end sm:items-center justify-center bg-black/40 p-3" @click.self="bulkStockOpen = false" data-f22="bulk-stock-modal">
+        <div class="bg-white rounded-2xl w-full max-w-md p-5">
+          <h3 class="text-base font-bold">Masukkan semua ke Stok</h3>
+          <p class="text-sm text-slate-600 mt-2" x-text="bulkStockPreview.length + ' bahan yang sudah dibeli dari &quot;' + bulkStockTarget.listName + '&quot; akan masuk ke Stok dapur:'"></p>
+          <div class="mt-2 max-h-48 overflow-y-auto divide-y divide-slate-100 border border-slate-100 rounded-xl px-3">
+            <template x-for="pv in bulkStockPreview" :key="pv.name">
+              <div class="flex items-center justify-between gap-2 py-1.5 text-sm">
+                <span class="truncate min-w-0 flex-1"><span x-text="pv.name"></span><span class="text-slate-500" x-text="' • ' + pv.qty + ' ' + pv.unit"></span></span>
+                <span class="shrink-0 text-xs font-semibold" :class="pv.merged ? 'text-teal-700' : 'text-amber-700'" x-text="pv.merged ? 'digabung' : 'baru'"></span>
+              </div>
+            </template>
+          </div>
+          <p class="text-xs text-slate-500 mt-2">Bahan yang belum dibeli tidak ikut masuk. Bahan yang namanya sudah ada di stok digabung jumlahnya (ditandai "digabung"); yang lain jadi baris baru di "Lemari dapur".</p>
+          <div class="flex gap-2 mt-4">
+            <button @click="bulkStockOpen = false" class="flex-1 rounded-xl bg-slate-200 text-slate-700 font-semibold text-sm py-2.5 min-h-[44px]">Batal</button>
+            <button @click="confirmBulkToStock()" class="flex-1 rounded-xl bg-teal-600 text-white font-semibold text-sm py-2.5 min-h-[44px]" x-text="'Masukkan ' + bulkStockPreview.length + ' bahan'">Masukkan ke Stok</button>
           </div>
         </div>
       </div>
@@ -1010,6 +1040,9 @@ window.rkApp = function () {
     deleteHistoryTarget: null, // R41: section yang akan dihapus { listId, listName, itemCount }
     deleteHistoryFrom: 'history', // F21: 'history' | 'archive' — dari mana modal hapus dibuka (judul + teks menyesuaikan)
     deleteHistoryCount: 0, // R41: jumlah bahan di section yang akan dihapus
+    bulkStockOpen: false, // F22: modal konfirmasi "Masukkan semua ke Stok" (satu daftar arsip)
+    bulkStockTarget: null, // F22: { listId, listName } yang akan dimasukkan ke stok
+    bulkStockPreview: [], // F22: [{ name, qty, unit, merged, existingQty }] — pratinjau modal
     listsLoading: true, // RH: daftar masih dimuat — empty state "Belum ada daftar" hanya bila ini false DAN lists kosong
     itemsLoading: true, // RH: isi daftar aktif masih dimuat — hitungan/empty state isi hanya bila ini false
     offline: false,
@@ -1092,6 +1125,7 @@ window.rkApp = function () {
       this.stockSegment = 'dapur'; this.showPantryDone = false;
       this.priceHistory = []; this.historyLoaded = false; this.listsLoading = true; this.itemsLoading = true;
       this.historyByList = []; this.deleteHistoryOpen = false; this.deleteHistoryTarget = null; this.deleteHistoryCount = 0; this.deleteHistoryFrom = 'history';
+      this.bulkStockOpen = false; this.bulkStockTarget = null; this.bulkStockPreview = []; // F22
       this.monthlySummary = []; this.topItems = []; this.showOlderMonths = false;
       this.activeListId = null; this.tab = 'belanja'; this.shopView = 'list'; this.ingatView = 'attention';
       this.email = ''; this.password = '';
@@ -1355,6 +1389,16 @@ window.rkApp = function () {
 
     archivePricedCount(listId) {
       return (this.archiveItems[listId] || []).filter((it) => it.price != null).length;
+    },
+
+    /* F22: bahan yang sudah dibeli (dicentang) di satu daftar arsip —
+       hanya ini yang bisa masuk ke Stok (per item maupun bulk). */
+    archiveBoughtItems(listId) {
+      return (this.archiveItems[listId] || []).filter((it) => it.is_done);
+    },
+
+    archiveBoughtCount(listId) {
+      return this.archiveBoughtItems(listId).length;
     },
 
     /* Simpan harga satu baris (dipanggil saat kolom harga berubah).
@@ -2038,9 +2082,12 @@ window.rkApp = function () {
        otomatis massal). Bila bahan yang sama sudah ada di stok aktif,
        jumlahnya DITAMBAH (bukan baris baru) supaya stok tidak kotor
        oleh duplikat; bila belum ada, dibuat baris baru (lokasi default
-       Lemari dapur, tanpa tanggal kedaluwarsa — bisa diubah di tab Stok). */
-    async addToStockFromArchive(it) {
-      if (!it || !it.is_done) return;
+       Lemari dapur, tanpa tanggal kedaluwarsa — bisa diubah di tab Stok).
+       F22: logika intinya dipindah ke upsertPantryFromArchiveItem supaya
+       dipakai juga oleh bulk — TANPA toast di dalam (pemanggil yang
+       memberi kabar), mengembalikan { ok, merged, row }. */
+    async upsertPantryFromArchiveItem(it) {
+      if (!it || !it.is_done) return { ok: false, merged: false, row: null };
       const k = rkNormName(it.name);
       const existing = (this.pantry || []).find((p) => p.status !== 'finished' && rkNormName(p.name) === k);
       const qty = Number(it.qty) || 1;
@@ -2048,10 +2095,9 @@ window.rkApp = function () {
         const prev = existing.qty;
         existing.qty = Number(existing.qty || 0) + qty;
         const { error } = await this.sb.from('rk_pantry_items').update({ qty: existing.qty }).eq('id', existing.id);
-        if (error) { existing.qty = prev; this.showToast('Gagal menambah ke stok.'); return; }
+        if (error) { existing.qty = prev; return { ok: false, merged: false, row: null }; }
         this.saveCache();
-        this.showToast('"' + it.name + '" masuk stok (total ' + this.fmtQty(existing) + ').');
-        return;
+        return { ok: true, merged: true, row: existing };
       }
       const row = {
         household_id: this.householdId, name: it.name, qty, unit: it.unit || 'bebas',
@@ -2059,10 +2105,63 @@ window.rkApp = function () {
         created_by: this.user.id, created_by_name: this.myName,
       };
       const { data, error } = await this.sb.from('rk_pantry_items').insert(row).select().single();
-      if (error) { this.showToast('Gagal menambah ke stok.'); return; }
+      if (error) return { ok: false, merged: false, row: null };
       this.pantry.push(data);
       this.saveCache();
-      this.showToast('"' + it.name + '" masuk stok.');
+      return { ok: true, merged: false, row: data };
+    },
+
+    async addToStockFromArchive(it) {
+      if (!it || !it.is_done) return;
+      const r = await this.upsertPantryFromArchiveItem(it);
+      if (!r.ok) { this.showToast('Gagal menambah ke stok.'); return; }
+      if (r.merged) this.showToast('"' + it.name + '" masuk stok (total ' + this.fmtQty(r.row) + ').');
+      else this.showToast('"' + it.name + '" masuk stok.');
+    },
+
+    /* F22: buka modal konfirmasi "Masukkan semua ke Stok" untuk satu
+       daftar arsip — pratinjau dihitung dulu: tiap bahan yang dibeli,
+       apakah namanya sudah ada di stok aktif (digabung) atau baru. */
+    openBulkToStock(al) {
+      if (!al) return;
+      const items = this.archiveBoughtItems(al.id);
+      if (items.length === 0) return;
+      this.bulkStockTarget = { listId: al.id, listName: al.name };
+      this.bulkStockPreview = items.map((it) => {
+        const k = rkNormName(it.name);
+        const ex = (this.pantry || []).find((p) => p.status !== 'finished' && rkNormName(p.name) === k);
+        return { name: it.name, qty: Number(it.qty) || 1, unit: it.unit || 'bebas', merged: !!ex, existingQty: ex ? Number(ex.qty || 0) : 0 };
+      });
+      this.bulkStockOpen = true;
+    },
+
+    /* F22: jalankan bulk — tiap bahan yang dibeli masuk stok lewat
+       logika gabung yang sama dengan ＋ Stok per item, berurutan supaya
+       dua bahan bernama sama di daftar yang sama tetap bergabung
+       dengan benar. Ketuk kedua = tambah lagi (sama seperti ＋ Stok
+       per item, tanpa state tersembunyi); toast menyebut angka persis
+       supaya kelihatan. Bila satu bahan gagal, yang lain tetap jalan
+       dan toast menyebut jumlah gagalnya. */
+    async confirmBulkToStock() {
+      const target = this.bulkStockTarget;
+      if (!target) { this.bulkStockOpen = false; return; }
+      this.bulkStockOpen = false;
+      this.bulkStockTarget = null;
+      const items = this.archiveBoughtItems(target.listId);
+      let added = 0, merged = 0, failed = 0;
+      for (const it of items) {
+        const r = await this.upsertPantryFromArchiveItem(it);
+        if (!r.ok) { failed++; continue; }
+        if (r.merged) merged++; else added++;
+      }
+      this.saveCache();
+      this.bulkStockPreview = [];
+      const total = added + merged;
+      if (failed > 0) { this.showToast(total + ' bahan masuk stok, ' + failed + ' gagal.'); return; }
+      const parts = [];
+      if (merged > 0) parts.push(merged + ' ditambah');
+      if (added > 0) parts.push(added + ' baru');
+      this.showToast(total + ' bahan masuk stok' + (parts.length ? ': ' + parts.join(', ') : '') + '.');
     },
 
     /* ---- F2: umpan otomatis Ingat dari Stok ---- */

@@ -54,6 +54,12 @@ Aplikasi operasional rumah tangga Ahmad & Ayu — pendamping DuitKita.
   berkedip ke daftar berikutnya); lokasi + satuan stok terbukti benar
   lewat tes event DOM — temuan live A/B adalah artefak isi-otomasi,
   bukan bug aplikasi.
+  F2.2 (penanda kode "F22"): tombol "🥕 Masukkan semua ke Stok" di
+  detail tiap daftar arsip — sekali ketuk, semua bahan yang sudah
+  dibeli masuk Stok (modal konfirmasi dulu dengan pratinjau: mana yang
+  digabung ke stok yang ada, mana yang baru; bahan belum dibeli
+  dilewati; tombol nonaktif bila tidak ada bahan yang dibeli). Ketuk
+  kedua = tambah lagi, seperti "＋ Stok" per item.
 - **Menu** 🍳 — *segera (Fase 3).*
 - **Dokumen** 🗂️ — *segera (Fase 4).*
 - **Ingat** 🔔 — momen keluarga + pengingat; umpan otomatis dari Stok
