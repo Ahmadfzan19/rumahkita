@@ -26,6 +26,11 @@ Aplikasi operasional rumah tangga Ahmad & Ayu — pendamping DuitKita.
   R5.2 (penanda kode "R52"): baris bahan yang sudah dibeli jadi dua
   baris (centang + nama + hapus; Harga + brand) dan tombol "+ Langganan"
   pindah ke baris sendiri — kolom brand tidak lagi kejepit tombol.
+  R6 (penanda kode "R6"): di atas tampilan "📈 Riwayat harga", kartu
+  ringkasan belanja bulanan (satu kartu per bulan: total + jumlah daftar
+  + jumlah bahan ada harga) dan kartu "🏆 Paling sering dibeli" (top 5
+  bahan: jumlah pembelian + total yang dihabiskan) — keduanya dari data
+  riwayat yang sama, tanpa query baru.
 - **Menu** 🍳 — *segera (Fase 3).*
 - **Stok** 📦 — *segera (Fase 2).*
 - **Dokumen** 🗂️ — *segera (Fase 4).*

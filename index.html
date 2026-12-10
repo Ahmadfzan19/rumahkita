@@ -372,6 +372,38 @@
           <h2 class="text-base font-bold">Riwayat Harga</h2>
         </div>
         <p class="text-xs text-slate-500 mt-1">Harga bahan dari belanja sebelumnya — biar tahu naik atau turun.</p>
+        <!-- R6: ringkasan belanja bulanan + bahan paling sering dibeli —
+             dihitung dari data riwayat yang sama (loadPriceHistory), di
+             atas section per daftar. Satu kartu per bulan (terbaru dulu)
+             + satu kartu top 5. Bila belum ada pembelian ber-harga, blok
+             ini tidak tampil — empty state riwayat yang tampil, tanpa
+             angka 0 yang menyesatkan. -->
+        <div x-show="historyLoaded && monthlySummary.length > 0" data-r6="summary" class="mt-3 space-y-2">
+          <template x-for="m in monthlySummary" :key="m.key">
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-3" data-r6="month">
+              <div class="flex items-center gap-2">
+                <div class="min-w-0 flex-1">
+                  <div class="text-sm font-semibold text-amber-800" x-text="'📅 ' + m.label"></div>
+                  <div class="text-xs text-slate-500" x-text="m.listCount + ' daftar • ' + m.itemCount + ' bahan ada harga'"></div>
+                </div>
+                <div class="shrink-0 text-base font-bold text-teal-700" x-text="fmtMoney(m.total)"></div>
+              </div>
+            </div>
+          </template>
+          <div x-show="topItems.length > 0" class="bg-white rounded-2xl border border-slate-200 shadow-sm p-3" data-r6="top">
+            <div class="text-sm font-semibold text-amber-800">🏆 Paling sering dibeli</div>
+            <template x-for="(t, i) in topItems" :key="t.key">
+              <div class="flex items-center gap-2 py-1.5 border-t border-slate-100">
+                <div class="shrink-0 text-xs font-bold text-slate-400 w-4 text-center" x-text="(i + 1) + '.'"></div>
+                <div class="min-w-0 flex-1">
+                  <div class="text-sm font-medium truncate" x-text="t.display"></div>
+                  <div class="text-xs text-slate-500" x-text="'×' + t.count + ' pembelian'"></div>
+                </div>
+                <div class="shrink-0 text-sm font-bold text-teal-700" x-text="fmtMoney(t.total)"></div>
+              </div>
+            </template>
+          </div>
+        </div>
         <p x-show="!historyLoaded" data-rh="loading-history" class="text-sm text-slate-500 text-center py-6 bg-white rounded-2xl border border-slate-200 shadow-sm mt-3">Memuat riwayat harga…</p>
         <div x-show="historyLoaded && historyByList.length === 0" data-rh="empty-history" class="mt-3 bg-white rounded-2xl border border-slate-200 shadow-sm p-5 text-center">
           <div class="text-4xl mb-2" aria-hidden="true">📈</div>
@@ -707,6 +739,8 @@ window.rkApp = function () {
     priceHistory: [], // RH: riwayat harga per bahan, dikelompokkan per nama ternormalisasi (terbaru dulu)
     historyLoaded: false, // RH: query riwayat sudah selesai (sukses/gagal) — sebelum itu tampilkan "Memuat…"
     historyByList: [], // R41: riwayat harga dikelompokkan PER DAFTAR (satu section per daftar, terbaru dulu)
+    monthlySummary: [], // R6: total belanja per bulan (dari data riwayat yang sama, terbaru dulu)
+    topItems: [], // R6: bahan paling sering dibeli, top 5 (dari data riwayat yang sama)
     deleteHistoryOpen: false, // R41: modal hapus satu section riwayat (daftar arsip)
     deleteHistoryTarget: null, // R41: section yang akan dihapus { listId, listName, itemCount }
     deleteHistoryCount: 0, // R41: jumlah bahan di section yang akan dihapus
@@ -786,6 +820,7 @@ window.rkApp = function () {
       this.lists = []; this.archiveLists = []; this.items = []; this.staples = []; this.moments = [];
       this.priceHistory = []; this.historyLoaded = false; this.listsLoading = true; this.itemsLoading = true;
       this.historyByList = []; this.deleteHistoryOpen = false; this.deleteHistoryTarget = null; this.deleteHistoryCount = 0;
+      this.monthlySummary = []; this.topItems = [];
       this.activeListId = null; this.tab = 'belanja'; this.shopView = 'list'; this.ingatView = 'attention';
       this.email = ''; this.password = '';
       this.view = 'login';
@@ -985,6 +1020,14 @@ window.rkApp = function () {
 
     fmtDateObj(d) {
       return d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+    },
+
+    /* R6: "2026-12" -> "Desember 2026" (nama bulan panjang id-ID). */
+    fmtMonthLabel(key) {
+      const m = /^(\d{4})-(\d{2})$/.exec(key || '');
+      if (!m) return 'Tanpa tanggal';
+      const d = new Date(Number(m[1]), Number(m[2]) - 1, 1);
+      return d.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' }) || key;
     },
 
     shortMoney(n) {
@@ -1252,9 +1295,41 @@ window.rkApp = function () {
         });
         sections.sort((a, b) => String(b.dateIso || '').localeCompare(String(a.dateIso || '')));
         this.historyByList = sections;
+        /* R6: ringkasan bulanan + top 5 bahan — dari BARIS YANG SAMA dengan
+           riwayat di atas (tanpa query baru), jadi angkanya selalu cocok
+           dengan section riwayat. Batas 200 baris yang sama berlaku: bulan
+           tertua terpotong hanya bila pembelian berharga sudah >200 baris.
+           Total bulanan dihitung per baris pembelian (bukan per section),
+           supaya daftar yang aktif melewati batas bulan tetap benar.
+           "Daftar" di sini = semua daftar yang menyumbang bahan berharga
+           bulan itu (selesai maupun masih berjalan — sama seperti riwayat,
+           yang menampilkan daftar aktif berlabel "Belanja berjalan"). */
+        const monthlyByKey = {};
+        (data || []).forEach((r) => {
+          const k = rkNormName(r.name);
+          if (!k || r.price == null) return;
+          const lst = listById[r.list_id] || {};
+          const dateIso = r.done_at || lst.done_at || lst.created_at || '';
+          const mk = /^(\d{4})-(\d{2})/.exec(dateIso || '');
+          const key = mk ? mk[1] + '-' + mk[2] : '';
+          const mo = monthlyByKey[key] || (monthlyByKey[key] = { key, total: 0, itemCount: 0, listIds: {} });
+          mo.total += Number(r.price) || 0;
+          mo.itemCount += 1;
+          mo.listIds[r.list_id] = true;
+        });
+        this.monthlySummary = Object.values(monthlyByKey).map((mo) => ({
+          key: mo.key, label: this.fmtMonthLabel(mo.key), total: mo.total,
+          listCount: Object.keys(mo.listIds).length, itemCount: mo.itemCount,
+        })).sort((a, b) => String(b.key || '').localeCompare(String(a.key || '')));
+        this.topItems = out.map((g) => ({
+          key: g.key, display: g.display, count: g.entries.length,
+          total: g.entries.reduce((s, e) => s + (Number(e.price) || 0), 0),
+        })).sort((a, b) => (b.count - a.count) || (b.total - a.total)).slice(0, 5);
       } catch (e) {
         this.priceHistory = [];
         this.historyByList = [];
+        this.monthlySummary = [];
+        this.topItems = [];
       }
       this.historyLoaded = true;
     },
