@@ -69,6 +69,13 @@ Aplikasi operasional rumah tangga Ahmad & Ayu — pendamping DuitKita.
   (`toggleItem`/`savePrice`); baris yang tidak cocok bisa dicocokkan
   manual atau ditambah sebagai bahan baru. Batas AI: 30 kali per 6 jam
   per akun, dipakai bersama fitur AI DuitKita.
+  F2.4 (penanda kode "F24"): rapikan UI tab Stok — baris stok/barang/
+  servis jadi list yang tenang (nama + jumlah/lokasi + lencana);
+  kontrol edit (jumlah, satuan, tanggal, "Habis", "＋ Belanja", garansi,
+  "Sudah dilakukan") hanya muncul saat baris diketuk (satu baris
+  terbuka); form tambah Dapur dirapikan (nama full-width, jumlah +
+  satuan + lokasi sebaris, tanggal di baris sendiri); satuan "bebas"
+  tidak ditampilkan di baris ringkas (sudah disembunyikan `fmtQty`).
 - **Menu** 🍳 — *segera (Fase 3).*
 - **Dokumen** 🗂️ — *segera (Fase 4).*
 - **Ingat** 🔔 — momen keluarga + pengingat; umpan otomatis dari Stok
